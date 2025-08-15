@@ -1,0 +1,351 @@
+{% extends "base.html" %}
+
+{% block title %}{{ zone.name }} - Floradex{% endblock %}
+
+{% block content %}
+<div class="zone-detail">
+    <div class="detail-header">
+        <div class="back-button">
+            <a href="{{ url_for('index') }}" class="btn btn-secondary">← Back to Zones</a>
+        </div>
+        <div class="detail-actions">
+            <a href="{{ url_for('edit_zone', zone_id=zone.id) }}" class="btn btn-primary">✏️ Edit Zone</a>
+        </div>
+    </div>
+
+    <div class="zone-content">
+        <div class="zone-info">
+            <h1 class="zone-title">🌿 {{ zone.name }}</h1>
+            
+            {% if zone.description %}
+                <p class="zone-description">{{ zone.description }}</p>
+            {% endif %}
+
+            {% if zone.images and zone.images|length > 0 %}
+                <div class="zone-images">
+                    <h3>Zone Images</h3>
+                    <div class="image-gallery">
+                        {% for image in zone.images %}
+                            <img src="{{ image }}" alt="{{ zone.name }}" class="zone-photo">
+                        {% endfor %}
+                    </div>
+                </div>
+            {% endif %}
+
+            {% if zone.notes %}
+                <div class="zone-notes">
+                    <h3>Notes</h3>
+                    <div class="notes-content">{{ zone.notes|nl2br|safe }}</div>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="zone-plants">
+        <div class="plants-header">
+            <h3>Plants in this Zone ({{ zone.plants|length }})</h3>
+            <a href="{{ url_for('associate_plant', zone_id=zone.id) }}" class="btn btn-primary">🔗 Associate Existing Plant</a>
+        </div>
+
+        {% if zone.plants and zone.plants|length > 0 %}
+            <div class="plants-grid">
+                {% for plant in zone.plants %}
+                    <div class="plant-card" onclick="window.location.href='/plant/{{ plant.id }}'">
+                        <div class="plant-image">
+                            {% if plant.images and plant.images|length > 0 %}
+                                <img src="{{ plant.images[0] }}" alt="{{ plant.name }}">
+                            {% else %}
+                                🌿
+                            {% endif %}
+                        </div>
+                        <div class="plant-name">{{ plant.name }}</div>
+                        {% if plant.latin %}
+                            <div class="plant-latin">{{ plant.latin }}</div>
+                        {% endif %}
+                        
+                        <div class="plant-badges">
+                            {% if plant.light %}
+                                <span class="badge badge-light">
+                                    {% if plant.light == 'full-sun' %}☀️{% elif plant.light == 'partial-sun' %}🌤️{% elif plant.light == 'partial-shade' %}⛅{% else %}🌑{% endif %}
+                                    {{ plant.light|title|replace('-', ' ') }}
+                                </span>
+                            {% endif %}
+                            {% if plant.water %}
+                                <span class="badge badge-water">
+                                    {% if plant.water == 'low' %}💧{% elif plant.water == 'moderate' %}💧💧{% else %}💧💧💧{% endif %}
+                                    {{ plant.water|title }}
+                                </span>
+                            {% endif %}
+                            {% if plant.turtle_interaction %}
+                                <span class="badge badge-turtle {{ plant.turtle_interaction }}">
+                                    {% if plant.turtle_interaction == 'ignores' %}😐{% elif plant.turtle_interaction == 'grazes' %}🐢{% elif plant.turtle_interaction == 'loves' %}💚{% else %}☠️{% endif %}
+                                    {{ plant.turtle_interaction|title }}
+                                </span>
+                            {% endif %}
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="no-plants">
+                <h4>No plants in this zone yet</h4>
+                <p>Associate some plants to get started!</p>
+                <a href="{{ url_for('associate_plant', zone_id=zone.id) }}" class="btn btn-primary">Associate First Plant</a>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<style>
+.zone-detail {
+    max-width: 1200px;
+    margin: 0 auto;
+}
+
+.detail-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 2rem;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.btn-secondary {
+    background: #333;
+    color: #e0e0e0;
+    text-decoration: none;
+    padding: 12px 24px;
+    border-radius: 8px;
+    border: none;
+    font-size: 16px;
+    cursor: pointer;
+    transition: background 0.2s;
+    display: inline-block;
+}
+
+.btn-secondary:hover {
+    background: #5a6268;
+}
+
+.zone-content {
+    background: #1f1f1f;
+    border-radius: 12px;
+    padding: 2rem;
+    margin-bottom: 2rem;
+    border: 1px solid #333;
+}
+
+.zone-title {
+    font-size: 2.5rem;
+    color: #4ade80;
+    margin-bottom: 1rem;
+}
+
+.zone-description {
+    font-size: 1.2rem;
+    color: #b0b0b0;
+    margin-bottom: 2rem;
+    line-height: 1.6;
+}
+
+.zone-images {
+    margin-bottom: 2rem;
+}
+
+.zone-images h3 {
+    color: #4ade80;
+    margin-bottom: 1rem;
+}
+
+.image-gallery {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1rem;
+}
+
+.zone-photo {
+    width: 100%;
+    height: 200px;
+    object-fit: cover;
+    border-radius: 8px;
+    border: 1px solid #333;
+}
+
+.zone-notes {
+    margin-bottom: 2rem;
+}
+
+.zone-notes h3 {
+    color: #4ade80;
+    margin-bottom: 1rem;
+}
+
+.notes-content {
+    color: #e0e0e0;
+    line-height: 1.6;
+}
+
+.zone-plants {
+    background: #1f1f1f;
+    border-radius: 12px;
+    padding: 2rem;
+    border: 1px solid #333;
+}
+
+.plants-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 2rem;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.plants-header h3 {
+    color: #4ade80;
+    margin: 0;
+    font-size: 1.5rem;
+}
+
+.plants-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    gap: 1.5rem;
+}
+
+.plant-card {
+    background: #2a2a2a;
+    border-radius: 8px;
+    padding: 1rem;
+    cursor: pointer;
+    transition: transform 0.2s, box-shadow 0.2s;
+    border: 1px solid #333;
+}
+
+.plant-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    border-color: #4ade80;
+}
+
+.plant-image {
+    width: 100%;
+    height: 150px;
+    background: #333;
+    border-radius: 6px;
+    margin-bottom: 1rem;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #999;
+    font-size: 2rem;
+}
+
+.plant-image img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.plant-name {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: #4ade80;
+    margin-bottom: 0.5rem;
+}
+
+.plant-latin {
+    font-style: italic;
+    color: #999;
+    margin-bottom: 1rem;
+    font-size: 0.9rem;
+}
+
+.plant-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.badge {
+    padding: 2px 6px;
+    border-radius: 12px;
+    font-size: 0.75rem;
+    font-weight: 500;
+}
+
+.badge-light {
+    background: #fff3cd;
+    color: #856404;
+}
+
+.badge-water {
+    background: #d1ecf1;
+    color: #0c5460;
+}
+
+.badge-turtle {
+    background: #d4edda;
+    color: #155724;
+}
+
+.badge-turtle.grazes {
+    background: #d1ecf1;
+    color: #0c5460;
+}
+
+.badge-turtle.loves {
+    background: #d4edda;
+    color: #155724;
+}
+
+.badge-turtle.toxic {
+    background: #f8d7da;
+    color: #721c24;
+}
+
+.no-plants {
+    text-align: center;
+    padding: 3rem;
+    color: #666;
+}
+
+.no-plants h4 {
+    margin-bottom: 1rem;
+    color: #e0e0e0;
+}
+
+.no-plants p {
+    margin-bottom: 1.5rem;
+}
+
+@media (max-width: 768px) {
+    .detail-header {
+        flex-direction: column;
+        align-items: stretch;
+        text-align: center;
+    }
+    
+    .zone-title {
+        font-size: 2rem;
+    }
+    
+    .plants-header {
+        flex-direction: column;
+        align-items: stretch;
+        text-align: center;
+    }
+    
+    .plants-grid {
+        grid-template-columns: 1fr;
+    }
+    
+    .zone-content,
+    .zone-plants {
+        padding: 1rem;
+    }
+}
+</style>
+{% endblock %}

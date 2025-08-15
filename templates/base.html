@@ -42,17 +42,28 @@
             font-size: 1.5rem;
         }
         
-        nav a {
-            color: #e0e0e0;
-            text-decoration: none;
-            margin-left: 1rem;
-            padding: 0.5rem 1rem;
-            border-radius: 4px;
-            transition: background 0.2s;
+        .nav-buttons {
+            display: flex;
+            gap: 0.75rem;
+            align-items: center;
         }
         
-        nav a:hover {
-            background: rgba(255,255,255,0.1);
+        .nav-btn {
+            color: #e0e0e0;
+            text-decoration: none;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            transition: all 0.2s;
+            font-size: 0.9rem;
+            font-weight: 500;
+            border: 1px solid #333;
+            background: #2a2a2a;
+        }
+        
+        .nav-btn:hover {
+            background: #4ade80;
+            color: #121212;
+            border-color: #4ade80;
         }
         
         .btn {
@@ -91,12 +102,11 @@
 <body>
     <nav>
         <div class="container">
-            <h1>🌿 Floradex</h1>
-            <div>
-                <a href="{{ url_for('index') }}">Home</a>
-                <a href="{{ url_for('plants') }}">Plants</a>
-                <a href="{{ url_for('plants_table') }}">Table</a>
-                <a href="{{ url_for('add_plant') }}">Add Plant</a>
+            <h1><a href="{{ url_for('index') }}" style="color: inherit; text-decoration: none;">🌿 Floradex</a></h1>
+            <div class="nav-buttons">
+                <a href="{{ url_for('index') }}" class="nav-btn">🏠 Home</a>
+                <a href="{{ url_for('plants') }}" class="nav-btn">🌱 Plants</a>
+                <a href="{{ url_for('add_plant') }}" class="nav-btn">➕ Add New</a>
             </div>
         </div>
     </nav>

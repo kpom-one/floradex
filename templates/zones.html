@@ -1,0 +1,434 @@
+{% extends "base.html" %}
+
+{% block title %}Garden Zones - Floradex{% endblock %}
+
+{% block content %}
+<div class="zones-container">
+    <div class="zones-header">
+        <h2>🌿 My Garden Zones</h2>
+        <a href="{{ url_for('add_zone') }}" class="btn btn-primary">➕ Add New Zone</a>
+    </div>
+
+    <div id="zonesGrid" class="zones-grid">
+        <div class="loading">Loading zones...</div>
+    </div>
+</div>
+
+<style>
+.zones-container {
+    max-width: 1200px;
+    margin: 0 auto;
+}
+
+.zones-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 2rem;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.zones-header h2 {
+    font-size: 2rem;
+    color: #4ade80;
+    margin: 0;
+}
+
+.zones-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 1.5rem;
+    margin-bottom: 2rem;
+}
+
+.zone-card {
+    background: #1f1f1f;
+    border-radius: 12px;
+    padding: 1.5rem;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    transition: transform 0.2s, box-shadow 0.2s;
+    cursor: pointer;
+    border: 1px solid #333;
+}
+
+.zone-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(0,0,0,0.4);
+    border-color: #4ade80;
+}
+
+.zone-image {
+    width: 100%;
+    height: 200px;
+    background: #2a2a2a;
+    border-radius: 8px;
+    margin-bottom: 1rem;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #999;
+    font-size: 3rem;
+    aspect-ratio: 16 / 9;
+}
+
+.zone-image img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* Collage layout for zone cover */
+.zone-collage {
+    width: 100%;
+    height: 200px;
+    border-radius: 8px;
+    overflow: hidden;
+    display: grid;
+    gap: 2px;
+    background: #2a2a2a;
+}
+
+/* Single image (zone image only or 1 plant image) */
+.zone-collage.single {
+    grid-template-columns: 1fr;
+}
+
+/* Zone + 1 plant image */
+.zone-collage.zone-plus-one {
+    grid-template-columns: 2fr 1fr;
+}
+
+/* Zone + 2 plant images */
+.zone-collage.zone-plus-two {
+    grid-template-columns: 2fr 1fr;
+    grid-template-rows: 1fr 1fr;
+}
+
+/* Zone + 3 plant images */
+.zone-collage.zone-plus-three {
+    grid-template-columns: 2fr 1fr;
+    grid-template-rows: 1fr 1fr;
+}
+
+/* Just plant images (no zone image) */
+.zone-collage.plants-only-two {
+    grid-template-columns: 1fr 1fr;
+}
+
+.zone-collage.plants-only-three {
+    grid-template-columns: 2fr 1fr;
+    grid-template-rows: 1fr 1fr;
+}
+
+.collage-item {
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #1a1a1a;
+}
+
+.collage-item img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.collage-item.main-zone {
+    grid-row: 1 / -1;
+}
+
+.collage-item.plant-1 {
+    grid-column: 2;
+    grid-row: 1;
+}
+
+.collage-item.plant-2 {
+    grid-column: 2;
+    grid-row: 2;
+}
+
+.collage-item.plant-3 {
+    grid-column: 2;
+    grid-row: 2;
+}
+
+.zone-name {
+    font-size: 1.4rem;
+    font-weight: 600;
+    color: #4ade80;
+    margin-bottom: 0.5rem;
+}
+
+.zone-description {
+    color: #b0b0b0;
+    margin-bottom: 1rem;
+    line-height: 1.5;
+}
+
+.zone-stats {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid #333;
+}
+
+.plant-count {
+    background: #2a2a2a;
+    color: #4ade80;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 0.9rem;
+    font-weight: 500;
+}
+
+.zone-actions {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.btn-small {
+    padding: 6px 12px;
+    font-size: 0.8rem;
+    min-height: auto;
+    border-radius: 6px;
+}
+
+.btn-edit {
+    background: #2563eb;
+    color: white;
+}
+
+.btn-edit:hover {
+    background: #1d4ed8;
+}
+
+.loading {
+    text-align: center;
+    padding: 3rem;
+    color: #666;
+    font-size: 1.2rem;
+    grid-column: 1 / -1;
+}
+
+.no-zones {
+    text-align: center;
+    padding: 3rem;
+    color: #666;
+    grid-column: 1 / -1;
+}
+
+.no-zones h3 {
+    margin-bottom: 1rem;
+    color: #e0e0e0;
+}
+
+.no-zones p {
+    margin-bottom: 1.5rem;
+}
+
+@media (max-width: 768px) {
+    .zones-header {
+        text-align: center;
+        flex-direction: column;
+    }
+    
+    .zones-header h2 {
+        font-size: 1.5rem;
+    }
+    
+    .zones-grid {
+        grid-template-columns: 1fr;
+        gap: 1rem;
+    }
+    
+    .zone-card {
+        padding: 1rem;
+    }
+    
+    .zone-stats {
+        flex-direction: column;
+        gap: 0.5rem;
+        align-items: stretch;
+    }
+}
+</style>
+
+<script>
+let zonesData = [];
+
+document.addEventListener('DOMContentLoaded', function() {
+    loadZones();
+});
+
+async function loadZones() {
+    try {
+        const response = await fetch('/api/zones');
+        const data = await response.json();
+        
+        if (data.success) {
+            zonesData = data.zones;
+            renderZones();
+        } else {
+            showError('Failed to load zones: ' + data.error);
+        }
+    } catch (error) {
+        showError('Error loading zones: ' + error.message);
+    }
+}
+
+function renderZones() {
+    const grid = document.getElementById('zonesGrid');
+    
+    if (zonesData.length === 0) {
+        grid.innerHTML = `
+            <div class="no-zones">
+                <h3>No zones created yet</h3>
+                <p>Create your first garden zone to organize your plants by location.</p>
+                <a href="{{ url_for('add_zone') }}" class="btn btn-primary">Create Your First Zone</a>
+            </div>
+        `;
+        return;
+    }
+    
+    grid.innerHTML = zonesData.map(zone => `
+        <div class="zone-card" onclick="viewZone(${zone.id})">
+            ${renderZoneCollage(zone)}
+            <div class="zone-name">${escapeHtml(zone.name)}</div>
+            <div class="zone-description">${escapeHtml(zone.description || 'No description available')}</div>
+            
+            <div class="zone-stats">
+                <span class="plant-count">${zone.plant_count} plant${zone.plant_count !== 1 ? 's' : ''}</span>
+                <div class="zone-actions">
+                    <button onclick="editZone(event, ${zone.id})" class="btn btn-small btn-edit">✏️ Edit</button>
+                </div>
+            </div>
+        </div>
+    `).join('');
+}
+
+function viewZone(zoneId) {
+    window.location.href = `/zone/${zoneId}`;
+}
+
+function editZone(event, zoneId) {
+    event.stopPropagation(); // Prevent triggering viewZone
+    window.location.href = `/zone/${zoneId}/edit`;
+}
+
+function showError(message) {
+    document.getElementById('zonesGrid').innerHTML = `
+        <div class="no-zones">
+            <h3>Error</h3>
+            <p>${escapeHtml(message)}</p>
+        </div>
+    `;
+}
+
+function renderZoneCollage(zone) {
+    const hasZoneImage = zone.images && zone.images.length > 0;
+    const plantImages = zone.recent_plant_images || [];
+    const totalImages = (hasZoneImage ? 1 : 0) + plantImages.length;
+    
+    // No images at all - fallback to placeholder
+    if (totalImages === 0) {
+        return `<div class="zone-image">🌿</div>`;
+    }
+    
+    // Single image - use simple layout
+    if (totalImages === 1) {
+        if (hasZoneImage) {
+            return `<div class="zone-image"><img src="${zone.images[0]}" alt="${zone.name}" onerror="this.parentElement.innerHTML='🌿';"></div>`;
+        } else {
+            return `<div class="zone-image"><img src="${plantImages[0]}" alt="${zone.name}" onerror="this.parentElement.innerHTML='🌿';"></div>`;
+        }
+    }
+    
+    // Multiple images - create collage
+    let collageClass = '';
+    let collageContent = '';
+    
+    if (hasZoneImage) {
+        // Zone image + plant images
+        if (plantImages.length === 1) {
+            collageClass = 'zone-plus-one';
+            collageContent = `
+                <div class="collage-item main-zone">
+                    <img src="${zone.images[0]}" alt="${zone.name}" onerror="this.innerHTML='🌿';">
+                </div>
+                <div class="collage-item plant-1">
+                    <img src="${plantImages[0]}" alt="Plant" onerror="this.innerHTML='🌱';">
+                </div>
+            `;
+        } else if (plantImages.length === 2) {
+            collageClass = 'zone-plus-two';
+            collageContent = `
+                <div class="collage-item main-zone">
+                    <img src="${zone.images[0]}" alt="${zone.name}" onerror="this.innerHTML='🌿';">
+                </div>
+                <div class="collage-item plant-1">
+                    <img src="${plantImages[0]}" alt="Plant" onerror="this.innerHTML='🌱';">
+                </div>
+                <div class="collage-item plant-2">
+                    <img src="${plantImages[1]}" alt="Plant" onerror="this.innerHTML='🌱';">
+                </div>
+            `;
+        } else {
+            // 3+ plant images
+            collageClass = 'zone-plus-three';
+            collageContent = `
+                <div class="collage-item main-zone">
+                    <img src="${zone.images[0]}" alt="${zone.name}" onerror="this.innerHTML='🌿';">
+                </div>
+                <div class="collage-item plant-1">
+                    <img src="${plantImages[0]}" alt="Plant" onerror="this.innerHTML='🌱';">
+                </div>
+                <div class="collage-item plant-2">
+                    <img src="${plantImages[1]}" alt="Plant" onerror="this.innerHTML='🌱';">
+                </div>
+            `;
+        }
+    } else {
+        // Only plant images
+        if (plantImages.length === 2) {
+            collageClass = 'plants-only-two';
+            collageContent = `
+                <div class="collage-item">
+                    <img src="${plantImages[0]}" alt="Plant" onerror="this.innerHTML='🌱';">
+                </div>
+                <div class="collage-item">
+                    <img src="${plantImages[1]}" alt="Plant" onerror="this.innerHTML='🌱';">
+                </div>
+            `;
+        } else {
+            // 3+ plant images
+            collageClass = 'plants-only-three';
+            collageContent = `
+                <div class="collage-item main-zone">
+                    <img src="${plantImages[0]}" alt="Plant" onerror="this.innerHTML='🌱';">
+                </div>
+                <div class="collage-item plant-1">
+                    <img src="${plantImages[1]}" alt="Plant" onerror="this.innerHTML='🌱';">
+                </div>
+                <div class="collage-item plant-2">
+                    <img src="${plantImages[2]}" alt="Plant" onerror="this.innerHTML='🌱';">
+                </div>
+            `;
+        }
+    }
+    
+    return `<div class="zone-collage ${collageClass}">${collageContent}</div>`;
+}
+
+function escapeHtml(text) {
+    if (!text) return '';
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+</script>
+{% endblock %}

@@ -3,15 +3,6 @@
 {% block title %}Plants - Floradex{% endblock %}
 
 {% block content %}
-<div class="plants-header">
-    <div class="view-toggle">
-        <span class="btn btn-primary">📋 Card View</span>
-        <a href="{{ url_for('plants_table') }}" class="btn btn-secondary">📊 Table View</a>
-    </div>
-    <h2>🌱 Plant Collection</h2>
-    <a href="{{ url_for('add_plant') }}" class="btn btn-primary">Add New Plant</a>
-</div>
-
 <div class="search-filters">
     <div class="search-box">
         <input type="text" id="searchInput" placeholder="🔍 Search plants..." />
@@ -47,6 +38,11 @@
             <option value="loves">💚 Loves</option>
             <option value="toxic">☠️ Toxic</option>
         </select>
+    </div>
+    
+    <div class="view-toggle">
+        <span class="view-btn active">📋 Card</span>
+        <a href="{{ url_for('plants_table') }}" class="view-btn">📊 Table</a>
     </div>
 </div>
 
@@ -92,6 +88,26 @@
 
 .btn-primary:hover {
     background: #22c55e;
+}
+
+.btn-secondary {
+    background: #2a2a2a;
+    color: #e0e0e0;
+    text-decoration: none;
+    padding: 12px 24px;
+    border-radius: 8px;
+    font-weight: 500;
+    transition: background 0.2s;
+    display: inline-block;
+    min-height: 44px;
+    line-height: 20px;
+    border: 1px solid #333;
+}
+
+.btn-secondary:hover {
+    background: #4ade80;
+    color: #121212;
+    border-color: #4ade80;
 }
 
 .search-filters {
@@ -142,6 +158,35 @@
 
 .filters select:focus {
     outline: none;
+    border-color: #4ade80;
+}
+
+.view-toggle {
+    text-align: right;
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid #333;
+}
+
+.view-btn {
+    padding: 6px 12px;
+    border-radius: 4px;
+    font-size: 0.8rem;
+    color: #666;
+    text-decoration: none;
+    border: 1px solid #333;
+    background: transparent;
+    margin-left: 0.5rem;
+    transition: all 0.2s;
+}
+
+.view-btn:hover {
+    color: #e0e0e0;
+    border-color: #666;
+}
+
+.view-btn.active {
+    color: #4ade80;
     border-color: #4ade80;
 }
 

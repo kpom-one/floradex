@@ -16,6 +16,10 @@ from db_utils import (
     create_plant, update_plant, delete_plant,
     log_event, get_plant_events
 )
+from zone_utils import (
+    get_all_zones, get_zone_by_id, get_zone_with_plants,
+    create_zone, update_zone, delete_zone
+)
 
 app = Flask(__name__)
 app.secret_key = 'floradex-development-key-change-in-production'
@@ -105,8 +109,8 @@ def init_db():
 
 @app.route('/')
 def index():
-    """Main page - list all plants"""
-    return render_template('index.html')
+    """Main page - zones landing"""
+    return render_template('zones.html')
 
 @app.route('/plants')
 def plants():
@@ -337,6 +341,178 @@ def api_upload_image():
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)}), 500
 
+# Zone Routes
+@app.route('/zone/<int:zone_id>')
+def zone_detail(zone_id):
+    """Zone detail page"""
+    zone = get_zone_with_plants(zone_id)
+    
+    if not zone:
+        flash('Zone not found')
+        return redirect(url_for('index'))
+    
+    return render_template('zone_detail.html', zone=zone)
+
+@app.route('/add_zone', methods=['GET', 'POST'])
+def add_zone():
+    """Add new zone form and handler"""
+    return render_template('add_zone.html')
+
+@app.route('/zone/<int:zone_id>/edit', methods=['GET'])
+def edit_zone(zone_id):
+    """Edit zone form"""
+    zone = get_zone_by_id(zone_id)
+    
+    if not zone:
+        flash('Zone not found')
+        return redirect(url_for('index'))
+    
+    return render_template('edit_zone.html', zone=zone)
+
+@app.route('/zone/<int:zone_id>/associate', methods=['GET'])
+def associate_plant(zone_id):
+    """Associate plant to zone page"""
+    zone = get_zone_by_id(zone_id)
+    
+    if not zone:
+        flash('Zone not found')
+        return redirect(url_for('index'))
+    
+    return render_template('associate_plant.html', zone=zone)
+
+# Zones API Routes
+@app.route('/api/zones', methods=['GET'])
+def api_get_zones():
+    """Get all zones with plant counts"""
+    try:
+        zones = get_all_zones()
+        return jsonify({
+            'success': True,
+            'zones': zones,
+            'count': len(zones)
+        })
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+@app.route('/api/zones/<int:zone_id>', methods=['GET'])
+def api_get_zone(zone_id):
+    """Get single zone by ID with plants"""
+    try:
+        zone = get_zone_with_plants(zone_id)
+        if not zone:
+            return jsonify({'success': False, 'error': 'Zone not found'}), 404
+        
+        return jsonify({
+            'success': True,
+            'zone': zone
+        })
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+@app.route('/api/zones', methods=['POST'])
+def api_create_zone():
+    """Create a new zone"""
+    try:
+        data = request.get_json()
+        if not data:
+            return jsonify({'success': False, 'error': 'No data provided'}), 400
+        
+        if not data.get('name'):
+            return jsonify({'success': False, 'error': 'Zone name is required'}), 400
+        
+        zone_id = create_zone(data)
+        zone = get_zone_by_id(zone_id)
+        
+        return jsonify({
+            'success': True,
+            'zone': zone,
+            'message': 'Zone created successfully'
+        }), 201
+    except ValueError as e:
+        return jsonify({'success': False, 'error': str(e)}), 400
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+@app.route('/api/zones/<int:zone_id>', methods=['PUT'])
+def api_update_zone(zone_id):
+    """Update a zone"""
+    try:
+        data = request.get_json()
+        if not data:
+            return jsonify({'success': False, 'error': 'No data provided'}), 400
+        
+        # Check if zone exists
+        existing_zone = get_zone_by_id(zone_id)
+        if not existing_zone:
+            return jsonify({'success': False, 'error': 'Zone not found'}), 404
+        
+        success = update_zone(zone_id, data)
+        if not success:
+            return jsonify({'success': False, 'error': 'Update failed'}), 500
+        
+        updated_zone = get_zone_by_id(zone_id)
+        return jsonify({
+            'success': True,
+            'zone': updated_zone,
+            'message': 'Zone updated successfully'
+        })
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+@app.route('/api/zones/<int:zone_id>', methods=['DELETE'])
+def api_delete_zone(zone_id):
+    """Delete a zone"""
+    try:
+        # Check if zone exists
+        existing_zone = get_zone_by_id(zone_id)
+        if not existing_zone:
+            return jsonify({'success': False, 'error': 'Zone not found'}), 404
+        
+        success = delete_zone(zone_id)
+        if not success:
+            return jsonify({'success': False, 'error': 'Delete failed'}), 500
+        
+        return jsonify({
+            'success': True,
+            'message': f'Zone "{existing_zone["name"]}" deleted successfully'
+        })
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+@app.route('/api/plants/<int:plant_id>/associate-zone', methods=['POST'])
+def api_associate_plant_zone(plant_id):
+    """Associate a plant with a zone"""
+    try:
+        data = request.get_json()
+        if not data:
+            return jsonify({'success': False, 'error': 'No data provided'}), 400
+        
+        zone_id = data.get('zone_id')
+        if not zone_id:
+            return jsonify({'success': False, 'error': 'Zone ID is required'}), 400
+        
+        # Check if plant exists
+        plant = get_plant_by_id(plant_id)
+        if not plant:
+            return jsonify({'success': False, 'error': 'Plant not found'}), 404
+        
+        # Check if zone exists
+        zone = get_zone_by_id(zone_id)
+        if not zone:
+            return jsonify({'success': False, 'error': 'Zone not found'}), 404
+        
+        # Update plant's zone
+        success = update_plant(plant_id, {'zone_id': zone_id})
+        if not success:
+            return jsonify({'success': False, 'error': 'Failed to associate plant with zone'}), 500
+        
+        return jsonify({
+            'success': True,
+            'message': f'Plant "{plant["name"]}" associated with zone "{zone["name"]}"'
+        })
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
 @app.route('/images/plants/<filename>')
 def serve_plant_image(filename):
     """Serve plant images"""
@@ -344,4 +520,4 @@ def serve_plant_image(filename):
 
 if __name__ == '__main__':
     init_db()
-    app.run(debug=True, host='0.0.0.0', port=5000)
+    app.run(debug=True, host='0.0.0.0', port=5001)

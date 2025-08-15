@@ -1,0 +1,388 @@
+{% extends "base.html" %}
+
+{% block title %}Associate Plant to {{ zone.name }} - Floradex{% endblock %}
+
+{% block content %}
+<div class="associate-container">
+    <div class="associate-header">
+        <a href="{{ url_for('zone_detail', zone_id=zone.id) }}" class="btn btn-secondary">← Back to {{ zone.name }}</a>
+        <h2>🔗 Associate Plant to {{ zone.name }}</h2>
+    </div>
+
+    <div class="search-section">
+        <div class="search-box">
+            <input type="text" id="searchInput" placeholder="🔍 Search plants..." />
+        </div>
+    </div>
+
+    <div id="plantCount" class="plant-count"></div>
+
+    <div id="plantsGrid" class="plants-grid">
+        <div class="loading">Loading available plants...</div>
+    </div>
+</div>
+
+<style>
+.associate-container {
+    max-width: 1200px;
+    margin: 0 auto;
+}
+
+.associate-header {
+    display: flex;
+    align-items: center;
+    gap: 2rem;
+    margin-bottom: 2rem;
+    flex-wrap: wrap;
+}
+
+.associate-header h2 {
+    color: #4ade80;
+    margin: 0;
+    font-size: 2rem;
+}
+
+.btn-secondary {
+    background: #333;
+    color: #e0e0e0;
+    text-decoration: none;
+    padding: 12px 24px;
+    border-radius: 8px;
+    border: none;
+    font-size: 16px;
+    cursor: pointer;
+    transition: background 0.2s;
+    display: inline-block;
+}
+
+.btn-secondary:hover {
+    background: #5a6268;
+}
+
+.search-section {
+    background: #1f1f1f;
+    padding: 1.5rem;
+    border-radius: 12px;
+    margin-bottom: 2rem;
+    border: 1px solid #333;
+}
+
+.search-box {
+    margin-bottom: 1rem;
+}
+
+#searchInput {
+    width: 100%;
+    padding: 16px;
+    border: 2px solid #333;
+    border-radius: 8px;
+    font-size: 16px;
+    transition: border-color 0.2s;
+    background: #121212;
+    color: #e0e0e0;
+}
+
+#searchInput:focus {
+    outline: none;
+    border-color: #4ade80;
+}
+
+.plant-count {
+    text-align: center;
+    margin-bottom: 1rem;
+    font-size: 1.1rem;
+    color: #666;
+}
+
+.plants-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 1.5rem;
+    margin-bottom: 2rem;
+}
+
+.plant-card {
+    background: #1f1f1f;
+    border-radius: 12px;
+    padding: 1.5rem;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    transition: transform 0.2s, box-shadow 0.2s;
+    border: 1px solid #333;
+}
+
+.plant-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(0,0,0,0.4);
+    border-color: #4ade80;
+}
+
+.plant-card.already-assigned {
+    opacity: 0.5;
+    background: #2a2a2a;
+}
+
+.plant-card.already-assigned:hover {
+    transform: none;
+    border-color: #666;
+}
+
+.plant-image {
+    width: 100%;
+    height: 200px;
+    background: #2a2a2a;
+    border-radius: 8px;
+    margin-bottom: 1rem;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #999;
+    font-size: 3rem;
+}
+
+.plant-image img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.plant-name {
+    font-size: 1.4rem;
+    font-weight: 600;
+    color: #4ade80;
+    margin-bottom: 0.5rem;
+}
+
+.plant-latin {
+    font-style: italic;
+    color: #999;
+    margin-bottom: 1rem;
+}
+
+.plant-zone-info {
+    background: #333;
+    padding: 0.5rem;
+    border-radius: 6px;
+    margin-bottom: 1rem;
+    font-size: 0.9rem;
+    color: #b0b0b0;
+}
+
+.plant-actions {
+    display: flex;
+    gap: 1rem;
+    justify-content: center;
+    margin-top: 1rem;
+}
+
+.btn-associate {
+    background: #4ade80;
+    color: #121212;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 6px;
+    font-size: 0.9rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.btn-associate:hover {
+    background: #22c55e;
+}
+
+.btn-associate:disabled {
+    background: #666;
+    cursor: not-allowed;
+    color: #999;
+}
+
+.loading {
+    text-align: center;
+    padding: 3rem;
+    color: #666;
+    font-size: 1.2rem;
+    grid-column: 1 / -1;
+}
+
+.no-results {
+    text-align: center;
+    padding: 3rem;
+    color: #666;
+    grid-column: 1 / -1;
+}
+
+.no-results h3 {
+    margin-bottom: 1rem;
+    color: #e0e0e0;
+}
+
+@media (max-width: 768px) {
+    .associate-header {
+        flex-direction: column;
+        align-items: stretch;
+        text-align: center;
+    }
+    
+    .associate-header h2 {
+        font-size: 1.5rem;
+    }
+    
+    .plants-grid {
+        grid-template-columns: 1fr;
+        gap: 1rem;
+    }
+    
+    .plant-card {
+        padding: 1rem;
+    }
+}
+</style>
+
+<script>
+const zoneId = {{ zone.id }};
+const zoneName = '{{ zone.name }}';
+let allPlants = [];
+let filteredPlants = [];
+
+document.addEventListener('DOMContentLoaded', function() {
+    loadPlants();
+    
+    // Set up search
+    document.getElementById('searchInput').addEventListener('input', filterPlants);
+});
+
+async function loadPlants() {
+    try {
+        const response = await fetch('/api/plants');
+        const data = await response.json();
+        
+        if (data.success) {
+            allPlants = data.plants;
+            filteredPlants = [...allPlants];
+            renderPlants();
+            updateCount();
+        } else {
+            showError('Failed to load plants: ' + data.error);
+        }
+    } catch (error) {
+        showError('Error loading plants: ' + error.message);
+    }
+}
+
+function filterPlants() {
+    const searchTerm = document.getElementById('searchInput').value.toLowerCase().trim();
+    
+    filteredPlants = allPlants.filter(plant => {
+        const matchesSearch = !searchTerm || 
+            plant.name.toLowerCase().includes(searchTerm) ||
+            (plant.latin && plant.latin.toLowerCase().includes(searchTerm)) ||
+            (plant.notes && plant.notes.toLowerCase().includes(searchTerm));
+        
+        return matchesSearch;
+    });
+    
+    renderPlants();
+    updateCount();
+}
+
+function renderPlants() {
+    const grid = document.getElementById('plantsGrid');
+    
+    if (filteredPlants.length === 0) {
+        grid.innerHTML = `
+            <div class="no-results">
+                <h3>No plants found</h3>
+                <p>Try adjusting your search or create a new plant</p>
+            </div>
+        `;
+        return;
+    }
+    
+    grid.innerHTML = filteredPlants.map(plant => {
+        const isAssigned = plant.zone_id !== null;
+        const isInThisZone = plant.zone_id === zoneId;
+        
+        return `
+            <div class="plant-card ${isAssigned ? 'already-assigned' : ''}">
+                <div class="plant-image">
+                    ${plant.images && plant.images.length > 0 
+                        ? `<img src="${plant.images[0]}" alt="${plant.name}" onerror="this.parentElement.innerHTML='🌿';">`
+                        : '🌿'
+                    }
+                </div>
+                <div class="plant-name">${escapeHtml(plant.name)}</div>
+                ${plant.latin ? `<div class="plant-latin">${escapeHtml(plant.latin)}</div>` : ''}
+                
+                ${isAssigned ? `
+                    <div class="plant-zone-info">
+                        ${isInThisZone ? `✅ Already in ${zoneName}` : `📍 Currently in another zone`}
+                    </div>
+                ` : ''}
+                
+                <div class="plant-actions">
+                    ${isInThisZone ? 
+                        `<button class="btn-associate" disabled>Already Associated</button>` :
+                        `<button class="btn-associate" onclick="associatePlant(${plant.id})" ${isAssigned ? 'style="background: #f59e0b;"' : ''}>
+                            ${isAssigned ? 'Move to This Zone' : 'Associate to Zone'}
+                        </button>`
+                    }
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+function updateCount() {
+    const countEl = document.getElementById('plantCount');
+    const total = allPlants.length;
+    const filtered = filteredPlants.length;
+    const unassigned = allPlants.filter(p => p.zone_id === null).length;
+    
+    if (filtered === total) {
+        countEl.textContent = `${total} plant${total !== 1 ? 's' : ''} (${unassigned} unassigned)`;
+    } else {
+        countEl.textContent = `${filtered} of ${total} plant${total !== 1 ? 's' : ''} (${unassigned} unassigned)`;
+    }
+}
+
+async function associatePlant(plantId) {
+    try {
+        const response = await fetch(`/api/plants/${plantId}/associate-zone`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ zone_id: zoneId })
+        });
+        
+        const result = await response.json();
+        
+        if (result.success) {
+            // Refresh the plants list
+            await loadPlants();
+        } else {
+            alert('Error associating plant: ' + result.error);
+        }
+    } catch (error) {
+        alert('Error associating plant: ' + error.message);
+    }
+}
+
+function showError(message) {
+    document.getElementById('plantsGrid').innerHTML = `
+        <div class="no-results">
+            <h3>Error</h3>
+            <p>${escapeHtml(message)}</p>
+        </div>
+    `;
+}
+
+function escapeHtml(text) {
+    if (!text) return '';
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+</script>
+{% endblock %}
