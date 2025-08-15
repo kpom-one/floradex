@@ -4,6 +4,10 @@
 
 {% block content %}
 <div class="plants-header">
+    <div class="view-toggle">
+        <span class="btn btn-primary">📋 Card View</span>
+        <a href="{{ url_for('plants_table') }}" class="btn btn-secondary">📊 Table View</a>
+    </div>
     <h2>🌱 Plant Collection</h2>
     <a href="{{ url_for('add_plant') }}" class="btn btn-primary">Add New Plant</a>
 </div>
@@ -27,6 +31,13 @@
             <option value="low">💧 Low</option>
             <option value="moderate">💧💧 Moderate</option>
             <option value="high">💧💧💧 High</option>
+        </select>
+        
+        <select id="soilFilter">
+            <option value="">All Soil Types</option>
+            <option value="well-draining">🏜️ Well Draining</option>
+            <option value="moderate">🌱 Moderate</option>
+            <option value="retentive">💦 Retentive</option>
         </select>
         
         <select id="turtleFilter">
@@ -53,6 +64,11 @@
     margin-bottom: 2rem;
     flex-wrap: wrap;
     gap: 1rem;
+}
+
+.view-toggle {
+    display: flex;
+    gap: 0.5rem;
 }
 
 .plants-header h2 {
@@ -216,6 +232,11 @@
     color: #0c5460;
 }
 
+.badge-soil {
+    background: #f3e5ab;
+    color: #856404;
+}
+
 .badge-turtle {
     background: #d4edda;
     color: #155724;
@@ -236,19 +257,6 @@
     color: #721c24;
 }
 
-.plant-categories {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem;
-}
-
-.category-tag {
-    background: #333;
-    color: #b0b0b0;
-    padding: 2px 6px;
-    border-radius: 4px;
-    font-size: 0.8rem;
-}
 
 .loading {
     text-align: center;
@@ -304,6 +312,7 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('searchInput').addEventListener('input', filterPlants);
     document.getElementById('lightFilter').addEventListener('change', filterPlants);
     document.getElementById('waterFilter').addEventListener('change', filterPlants);
+    document.getElementById('soilFilter').addEventListener('change', filterPlants);
     document.getElementById('turtleFilter').addEventListener('change', filterPlants);
 });
 
@@ -329,6 +338,7 @@ function filterPlants() {
     const searchTerm = document.getElementById('searchInput').value.toLowerCase().trim();
     const lightFilter = document.getElementById('lightFilter').value;
     const waterFilter = document.getElementById('waterFilter').value;
+    const soilFilter = document.getElementById('soilFilter').value;
     const turtleFilter = document.getElementById('turtleFilter').value;
     
     filteredPlants = allPlants.filter(plant => {
@@ -336,7 +346,6 @@ function filterPlants() {
         const matchesSearch = !searchTerm || 
             plant.name.toLowerCase().includes(searchTerm) ||
             (plant.latin && plant.latin.toLowerCase().includes(searchTerm)) ||
-            (plant.categories && plant.categories.some(cat => cat.toLowerCase().includes(searchTerm))) ||
             (plant.notes && plant.notes.toLowerCase().includes(searchTerm));
         
         // Light filter
@@ -345,10 +354,13 @@ function filterPlants() {
         // Water filter
         const matchesWater = !waterFilter || plant.water === waterFilter;
         
+        // Soil filter
+        const matchesSoil = !soilFilter || plant.soil === soilFilter;
+        
         // Turtle filter
         const matchesTurtle = !turtleFilter || plant.turtle_interaction === turtleFilter;
         
-        return matchesSearch && matchesLight && matchesWater && matchesTurtle;
+        return matchesSearch && matchesLight && matchesWater && matchesSoil && matchesTurtle;
     });
     
     renderPlants();
@@ -382,14 +394,10 @@ function renderPlants() {
             <div class="plant-badges">
                 ${plant.light ? `<span class="badge badge-light">${getLightIcon(plant.light)} ${formatLight(plant.light)}</span>` : ''}
                 ${plant.water ? `<span class="badge badge-water">${getWaterIcon(plant.water)} ${formatWater(plant.water)}</span>` : ''}
+                ${plant.soil ? `<span class="badge badge-soil">${getSoilIcon(plant.soil)} ${formatSoil(plant.soil)}</span>` : ''}
                 ${plant.turtle_interaction ? `<span class="badge badge-turtle ${plant.turtle_interaction}">${getTurtleIcon(plant.turtle_interaction)} ${formatTurtle(plant.turtle_interaction)}</span>` : ''}
             </div>
             
-            ${plant.categories && plant.categories.length > 0 ? `
-                <div class="plant-categories">
-                    ${plant.categories.map(cat => `<span class="category-tag">${escapeHtml(cat)}</span>`).join('')}
-                </div>
-            ` : ''}
         </div>
     `).join('');
 }
@@ -451,6 +459,21 @@ function getWaterIcon(water) {
 
 function formatWater(water) {
     return water.charAt(0).toUpperCase() + water.slice(1);
+}
+
+function getSoilIcon(soil) {
+    const icons = {
+        'well-draining': '🏜️',
+        'moderate': '🌱',
+        'retentive': '💦'
+    };
+    return icons[soil] || '🌱';
+}
+
+function formatSoil(soil) {
+    if (soil === 'well-draining') return 'Well Draining';
+    if (soil === 'retentive') return 'Retentive';
+    return soil.charAt(0).toUpperCase() + soil.slice(1);
 }
 
 function getTurtleIcon(turtle) {

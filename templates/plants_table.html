@@ -1,0 +1,498 @@
+{% extends "base.html" %}
+
+{% block title %}Plants Table - Floradex{% endblock %}
+
+{% block content %}
+<div class="plants-table-container">
+    <div class="table-header">
+        <div class="view-toggle">
+            <a href="{{ url_for('plants') }}" class="btn btn-secondary">📋 Card View</a>
+            <span class="btn btn-primary">📊 Table View</span>
+        </div>
+        <h2>🌱 Plants Table Editor</h2>
+        <div class="table-actions">
+            <button onclick="saveAllChanges()" class="btn btn-primary" id="saveAllBtn">
+                <span id="saveText">Save All Changes</span>
+                <span id="saveLoader" class="loader" style="display: none;">Saving...</span>
+            </button>
+            <a href="{{ url_for('add_plant') }}" class="btn btn-secondary">Add New Plant</a>
+        </div>
+    </div>
+
+    <div class="table-stats">
+        <span id="changeCount">0 unsaved changes</span>
+        <span id="plantCount">Loading plants...</span>
+    </div>
+
+    <div class="table-container">
+        <table id="plantsTable" class="plants-table">
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Latin Name</th>
+                    <th>Light</th>
+                    <th>Water</th>
+                    <th>Soil</th>
+                    <th>Turtle</th>
+                </tr>
+            </thead>
+            <tbody id="plantsTableBody">
+                <tr>
+                    <td colspan="6" class="loading">Loading plants...</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<style>
+.plants-table-container {
+    max-width: 1400px;
+    margin: 0 auto;
+}
+
+.table-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1rem;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.table-header h2 {
+    color: #4ade80;
+    margin: 0;
+    font-size: 1.8rem;
+}
+
+.view-toggle {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.table-actions {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+}
+
+.table-stats {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1rem;
+    padding: 0.75rem 1rem;
+    background: #1f1f1f;
+    border-radius: 8px;
+    border: 1px solid #333;
+}
+
+.table-stats span {
+    color: #b0b0b0;
+    font-size: 0.9rem;
+}
+
+#changeCount.has-changes {
+    color: #fbbf24;
+    font-weight: 500;
+}
+
+.table-container {
+    background: #1f1f1f;
+    border-radius: 12px;
+    border: 1px solid #333;
+    overflow: auto;
+    max-height: 70vh;
+}
+
+.plants-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+}
+
+.plants-table th {
+    background: #2a2a2a;
+    color: #4ade80;
+    padding: 1rem 0.75rem;
+    text-align: left;
+    font-weight: 600;
+    border-bottom: 1px solid #333;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+}
+
+.plants-table td {
+    padding: 0.75rem;
+    border-bottom: 1px solid #333;
+    color: #e0e0e0;
+    vertical-align: top;
+}
+
+.plants-table tbody tr:hover {
+    background: #262626;
+}
+
+.plants-table tbody tr.modified {
+    background: #1e3a1e;
+}
+
+.plants-table tbody tr.modified td {
+    border-bottom-color: #4ade80;
+}
+
+.editable-cell {
+    position: relative;
+    min-width: 120px;
+}
+
+.editable-input {
+    width: 100%;
+    background: transparent;
+    border: 1px solid transparent;
+    color: #e0e0e0;
+    padding: 0.25rem;
+    border-radius: 4px;
+    font-size: 0.9rem;
+    transition: border-color 0.2s;
+}
+
+.editable-input:focus {
+    outline: none;
+    border-color: #4ade80;
+    background: #121212;
+}
+
+.editable-input.modified {
+    border-color: #fbbf24;
+    background: #2a2416;
+}
+
+.editable-select {
+    width: 100%;
+    background: transparent;
+    border: 1px solid transparent;
+    color: #e0e0e0;
+    padding: 0.25rem;
+    border-radius: 4px;
+    font-size: 0.9rem;
+    cursor: pointer;
+}
+
+.editable-select:focus {
+    outline: none;
+    border-color: #4ade80;
+    background: #121212;
+}
+
+.editable-select.modified {
+    border-color: #fbbf24;
+    background: #2a2416;
+}
+
+.editable-textarea {
+    width: 100%;
+    min-height: 60px;
+    max-height: 120px;
+    resize: vertical;
+    background: transparent;
+    border: 1px solid transparent;
+    color: #e0e0e0;
+    padding: 0.25rem;
+    border-radius: 4px;
+    font-size: 0.9rem;
+    font-family: inherit;
+}
+
+.editable-textarea:focus {
+    outline: none;
+    border-color: #4ade80;
+    background: #121212;
+}
+
+.editable-textarea.modified {
+    border-color: #fbbf24;
+    background: #2a2416;
+}
+
+
+.row-actions {
+    display: flex;
+    gap: 0.5rem;
+    white-space: nowrap;
+}
+
+.btn-small {
+    padding: 0.25rem 0.5rem;
+    font-size: 0.8rem;
+    min-height: auto;
+    border-radius: 4px;
+}
+
+.btn-view {
+    background: #1e40af;
+    color: white;
+}
+
+.btn-view:hover {
+    background: #1d4ed8;
+}
+
+.btn-delete {
+    background: #dc2626;
+    color: white;
+}
+
+.btn-delete:hover {
+    background: #b91c1c;
+}
+
+.loading {
+    text-align: center;
+    padding: 3rem;
+    color: #666;
+}
+
+.loader {
+    font-size: 0.9rem;
+    color: #666;
+}
+
+@media (max-width: 1200px) {
+    .table-header {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    
+    .view-toggle,
+    .table-actions {
+        justify-content: center;
+    }
+    
+    .plants-table {
+        font-size: 0.8rem;
+    }
+    
+    .plants-table th,
+    .plants-table td {
+        padding: 0.5rem;
+    }
+}
+
+@media (max-width: 768px) {
+    .table-container {
+        font-size: 0.75rem;
+    }
+    
+    .editable-input,
+    .editable-select,
+    .editable-textarea {
+        font-size: 0.8rem;
+    }
+    
+    .table-actions {
+        flex-direction: column;
+    }
+}
+</style>
+
+<script>
+let plantsData = [];
+let modifiedRows = new Set();
+let originalData = new Map();
+
+document.addEventListener('DOMContentLoaded', function() {
+    loadPlantsData();
+});
+
+async function loadPlantsData() {
+    try {
+        const response = await fetch('/api/plants');
+        const data = await response.json();
+        
+        if (data.success) {
+            plantsData = data.plants;
+            // Store original data for comparison
+            plantsData.forEach(plant => {
+                originalData.set(plant.id, JSON.stringify(plant));
+            });
+            renderTable();
+            updateStats();
+        } else {
+            showError('Failed to load plants: ' + data.error);
+        }
+    } catch (error) {
+        showError('Error loading plants: ' + error.message);
+    }
+}
+
+function renderTable() {
+    const tbody = document.getElementById('plantsTableBody');
+    
+    if (plantsData.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="loading">No plants found</td></tr>';
+        return;
+    }
+    
+    tbody.innerHTML = plantsData.map(plant => `
+        <tr data-plant-id="${plant.id}" ${modifiedRows.has(plant.id) ? 'class="modified"' : ''}>
+            <td class="editable-cell">
+                <input type="text" class="editable-input" data-field="name" 
+                       value="${escapeHtml(plant.name)}" onchange="markModified(${plant.id}, this)">
+            </td>
+            <td class="editable-cell">
+                <input type="text" class="editable-input" data-field="latin" 
+                       value="${escapeHtml(plant.latin || '')}" onchange="markModified(${plant.id}, this)">
+            </td>
+            <td class="editable-cell">
+                <select class="editable-select" data-field="light" onchange="markModified(${plant.id}, this)">
+                    <option value="">Select light</option>
+                    <option value="shade" ${plant.light === 'shade' ? 'selected' : ''}>🌑 Shade</option>
+                    <option value="partial-shade" ${plant.light === 'partial-shade' ? 'selected' : ''}>⛅ Partial Shade</option>
+                    <option value="partial-sun" ${plant.light === 'partial-sun' ? 'selected' : ''}>🌤️ Partial Sun</option>
+                    <option value="full-sun" ${plant.light === 'full-sun' ? 'selected' : ''}>☀️ Full Sun</option>
+                </select>
+            </td>
+            <td class="editable-cell">
+                <select class="editable-select" data-field="water" onchange="markModified(${plant.id}, this)">
+                    <option value="">Select water</option>
+                    <option value="low" ${plant.water === 'low' ? 'selected' : ''}>💧 Low</option>
+                    <option value="moderate" ${plant.water === 'moderate' ? 'selected' : ''}>💧💧 Moderate</option>
+                    <option value="high" ${plant.water === 'high' ? 'selected' : ''}>💧💧💧 High</option>
+                </select>
+            </td>
+            <td class="editable-cell">
+                <select class="editable-select" data-field="soil" onchange="markModified(${plant.id}, this)">
+                    <option value="">Select soil</option>
+                    <option value="well-draining" ${plant.soil === 'well-draining' ? 'selected' : ''}>🏜️ Well Draining</option>
+                    <option value="moderate" ${plant.soil === 'moderate' ? 'selected' : ''}>🌱 Moderate</option>
+                    <option value="retentive" ${plant.soil === 'retentive' ? 'selected' : ''}>💦 Retentive</option>
+                </select>
+            </td>
+            <td class="editable-cell">
+                <select class="editable-select" data-field="turtle_interaction" onchange="markModified(${plant.id}, this)">
+                    <option value="">Select turtle</option>
+                    <option value="ignores" ${plant.turtle_interaction === 'ignores' ? 'selected' : ''}>😐 Ignores</option>
+                    <option value="grazes" ${plant.turtle_interaction === 'grazes' ? 'selected' : ''}>🐢 Grazes</option>
+                    <option value="loves" ${plant.turtle_interaction === 'loves' ? 'selected' : ''}>💚 Loves</option>
+                    <option value="toxic" ${plant.turtle_interaction === 'toxic' ? 'selected' : ''}>☠️ Toxic</option>
+                </select>
+            </td>
+        </tr>
+    `).join('');
+}
+
+
+function markModified(plantId, element) {
+    const field = element.dataset.field;
+    const newValue = element.value;
+    
+    // Find the plant in our data
+    const plant = plantsData.find(p => p.id === plantId);
+    if (!plant) return;
+    
+    // Update the plant data
+    plant[field] = newValue;
+    
+    // Check if this row has been modified
+    const currentData = JSON.stringify(plant);
+    const originalPlantData = originalData.get(plantId);
+    
+    if (currentData !== originalPlantData) {
+        modifiedRows.add(plantId);
+        element.classList.add('modified');
+        element.closest('tr').classList.add('modified');
+    } else {
+        modifiedRows.delete(plantId);
+        element.classList.remove('modified');
+        element.closest('tr').classList.remove('modified');
+    }
+    
+    updateStats();
+}
+
+
+async function saveAllChanges() {
+    if (modifiedRows.size === 0) {
+        alert('No changes to save');
+        return;
+    }
+    
+    const saveBtn = document.getElementById('saveAllBtn');
+    const saveText = document.getElementById('saveText');
+    const saveLoader = document.getElementById('saveLoader');
+    
+    saveBtn.disabled = true;
+    saveText.style.display = 'none';
+    saveLoader.style.display = 'inline';
+    
+    try {
+        const promises = Array.from(modifiedRows).map(plantId => {
+            const plant = plantsData.find(p => p.id === plantId);
+            return fetch(`/api/plants/${plantId}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(plant)
+            });
+        });
+        
+        const responses = await Promise.all(promises);
+        const results = await Promise.all(responses.map(r => r.json()));
+        
+        const failures = results.filter(r => !r.success);
+        if (failures.length > 0) {
+            alert(`Failed to save ${failures.length} plants: ${failures.map(f => f.error).join(', ')}`);
+        } else {
+            // Update original data and clear modifications
+            modifiedRows.forEach(plantId => {
+                const plant = plantsData.find(p => p.id === plantId);
+                originalData.set(plantId, JSON.stringify(plant));
+            });
+            modifiedRows.clear();
+            
+            // Remove modified styling
+            document.querySelectorAll('.modified').forEach(el => {
+                el.classList.remove('modified');
+            });
+            
+            alert('All changes saved successfully!');
+        }
+        
+    } catch (error) {
+        alert('Error saving changes: ' + error.message);
+    } finally {
+        saveBtn.disabled = false;
+        saveText.style.display = 'inline';
+        saveLoader.style.display = 'none';
+        updateStats();
+    }
+}
+
+function updateStats() {
+    const changeCount = document.getElementById('changeCount');
+    const plantCount = document.getElementById('plantCount');
+    
+    const count = modifiedRows.size;
+    changeCount.textContent = `${count} unsaved change${count !== 1 ? 's' : ''}`;
+    changeCount.className = count > 0 ? 'has-changes' : '';
+    
+    plantCount.textContent = `${plantsData.length} plant${plantsData.length !== 1 ? 's' : ''}`;
+}
+
+
+function showError(message) {
+    document.getElementById('plantsTableBody').innerHTML = `
+        <tr><td colspan="6" class="loading" style="color: #dc2626;">Error: ${escapeHtml(message)}</td></tr>
+    `;
+}
+
+function escapeHtml(text) {
+    if (!text) return '';
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+</script>
+{% endblock %}

@@ -24,14 +24,6 @@
                     <input type="text" id="latin" name="latin" value="{{ plant.latin or '' }}">
                 </div>
                 
-                <div class="form-group">
-                    <label for="categories">Categories</label>
-                    <div class="categories-input">
-                        <input type="text" id="categoryInput" placeholder="Type category and press Enter">
-                        <div id="categoriesList" class="categories-list"></div>
-                    </div>
-                    <small>Common categories: herb, houseplant, succulent, perennial, ground, fragrant</small>
-                </div>
                 
                 <div class="form-group">
                     <label for="seasonality">Seasonality</label>
@@ -112,6 +104,35 @@
                                 <div class="option-content">
                                     <span class="option-icon">💧💧💧</span>
                                     <span class="option-label">High</span>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label for="soil">Soil Requirements</label>
+                    <div class="soil-selector">
+                        <div class="soil-options">
+                            <label class="option-card">
+                                <input type="radio" name="soil" value="well-draining" {{ 'checked' if plant.soil == 'well-draining' else '' }}>
+                                <div class="option-content">
+                                    <span class="option-icon">🏜️</span>
+                                    <span class="option-label">Well Draining</span>
+                                </div>
+                            </label>
+                            <label class="option-card">
+                                <input type="radio" name="soil" value="moderate" {{ 'checked' if plant.soil == 'moderate' else '' }}>
+                                <div class="option-content">
+                                    <span class="option-icon">🌱</span>
+                                    <span class="option-label">Moderate</span>
+                                </div>
+                            </label>
+                            <label class="option-card">
+                                <input type="radio" name="soil" value="retentive" {{ 'checked' if plant.soil == 'retentive' else '' }}>
+                                <div class="option-content">
+                                    <span class="option-icon">💦</span>
+                                    <span class="option-label">Retentive</span>
                                 </div>
                             </label>
                         </div>
@@ -277,41 +298,10 @@
     display: block;
 }
 
-.categories-input {
-    margin-bottom: 0.5rem;
-}
-
-.categories-list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    margin-top: 0.5rem;
-    min-height: 20px;
-}
-
-.category-tag {
-    background: #e9ecef;
-    color: #495057;
-    padding: 4px 8px;
-    border-radius: 4px;
-    font-size: 0.9rem;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-}
-
-.category-tag .remove {
-    cursor: pointer;
-    color: #dc3545;
-    font-weight: bold;
-}
-
-.category-tag .remove:hover {
-    color: #c82333;
-}
 
 .light-options,
 .water-options,
+.soil-options,
 .turtle-options {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
@@ -476,6 +466,7 @@
     
     .light-options,
     .water-options,
+    .soil-options,
     .turtle-options {
         grid-template-columns: repeat(2, 1fr);
     }
@@ -492,50 +483,16 @@
 
 <script>
 const plantId = {{ plant.id }};
-let selectedCategories = {{ plant.categories|tojson if plant.categories else '[]' }};
 let uploadedImages = {{ plant.images|tojson if plant.images else '[]' }};
 
 document.addEventListener('DOMContentLoaded', function() {
-    setupCategoryInput();
     setupImageUpload();
     setupFormSubmission();
     
     // Render existing data
-    renderCategories();
     renderImagePreview();
 });
 
-function setupCategoryInput() {
-    const input = document.getElementById('categoryInput');
-    
-    input.addEventListener('keypress', function(e) {
-        if (e.key === 'Enter') {
-            e.preventDefault();
-            const category = input.value.trim().toLowerCase();
-            
-            if (category && !selectedCategories.includes(category)) {
-                selectedCategories.push(category);
-                input.value = '';
-                renderCategories();
-            }
-        }
-    });
-}
-
-function renderCategories() {
-    const container = document.getElementById('categoriesList');
-    container.innerHTML = selectedCategories.map(category => `
-        <span class="category-tag">
-            ${category}
-            <span class="remove" onclick="removeCategory('${category}')">&times;</span>
-        </span>
-    `).join('');
-}
-
-function removeCategory(category) {
-    selectedCategories = selectedCategories.filter(c => c !== category);
-    renderCategories();
-}
 
 function setupImageUpload() {
     const uploadZone = document.querySelector('.upload-zone');
@@ -640,10 +597,7 @@ function setupFormSubmission() {
                 }
             }
             
-            // Add categories and images
-            if (selectedCategories.length > 0) {
-                plantData.categories = selectedCategories;
-            }
+            // Add images
             if (uploadedImages.length > 0) {
                 plantData.images = uploadedImages;
             }

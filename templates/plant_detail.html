@@ -75,6 +75,23 @@
                 </div>
 
                 <div class="care-item">
+                    <label>Soil Requirements</label>
+                    <div class="visual-indicator">
+                        <div class="soil-scale">
+                            <div class="scale-track">
+                                <div class="scale-markers">
+                                    <span class="marker" data-level="well-draining">🏜️</span>
+                                    <span class="marker" data-level="moderate">🌱</span>
+                                    <span class="marker" data-level="retentive">💦</span>
+                                </div>
+                                <div class="scale-indicator soil-{{ plant.soil }}"></div>
+                            </div>
+                        </div>
+                        <span class="scale-label">{{ plant.soil|title|replace('-', ' ') if plant.soil else 'Not specified' }}</span>
+                    </div>
+                </div>
+
+                <div class="care-item">
                     <label>Turtle Interest</label>
                     <div class="turtle-safety turtle-{{ plant.turtle_interaction }}">
                         {% if plant.turtle_interaction == 'ignores' %}
@@ -385,6 +402,11 @@
 .water-low { width: 33%; background: #17a2b8; }
 .water-moderate { width: 66%; background: #007bff; }
 .water-high { width: 100%; background: #0056b3; }
+
+/* Soil scale positions */
+.soil-well-draining { width: 33%; background: #d39e00; }
+.soil-moderate { width: 66%; background: #28a745; }
+.soil-retentive { width: 100%; background: #17a2b8; }
 
 .scale-label {
     font-weight: 500;

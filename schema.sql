@@ -7,9 +7,9 @@ CREATE TABLE IF NOT EXISTS plants (
     slug TEXT UNIQUE NOT NULL,
     name TEXT NOT NULL,
     latin TEXT,
-    categories TEXT,  -- JSON array of categories
     light TEXT CHECK (light IN ('full-sun', 'partial-sun', 'partial-shade', 'shade')),
     water TEXT CHECK (water IN ('low', 'moderate', 'high')),
+    soil TEXT CHECK (soil IN ('well-draining', 'moderate', 'retentive')),
     turtle_interaction TEXT CHECK (turtle_interaction IN ('ignores', 'grazes', 'loves', 'toxic')),
     pot_size_gal INTEGER,
     seasonality TEXT,

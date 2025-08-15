@@ -31,14 +31,12 @@ def create_plant(plant_data: Dict) -> int:
     plant_data['updated_at'] = now
     
     # Convert lists to JSON strings
-    if 'categories' in plant_data and isinstance(plant_data['categories'], list):
-        plant_data['categories'] = json.dumps(plant_data['categories'])
     if 'images' in plant_data and isinstance(plant_data['images'], list):
         plant_data['images'] = json.dumps(plant_data['images'])
     
     try:
         cursor.execute('''
-            INSERT INTO plants (slug, name, latin, categories, light, water, 
+            INSERT INTO plants (slug, name, latin, light, water, soil,
                               turtle_interaction, pot_size_gal, seasonality, 
                               notes, images, created_at, updated_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -46,9 +44,9 @@ def create_plant(plant_data: Dict) -> int:
             plant_data.get('slug'),
             plant_data.get('name'),
             plant_data.get('latin'),
-            plant_data.get('categories'),
             plant_data.get('light'),
             plant_data.get('water'),
+            plant_data.get('soil'),
             plant_data.get('turtle_interaction'),
             plant_data.get('pot_size_gal'),
             plant_data.get('seasonality'),
@@ -79,11 +77,6 @@ def get_plant_by_id(plant_id: int) -> Optional[Dict]:
     if row:
         plant = dict(row)
         # Parse JSON fields
-        if plant['categories']:
-            try:
-                plant['categories'] = json.loads(plant['categories'])
-            except json.JSONDecodeError:
-                plant['categories'] = []
         if plant['images']:
             try:
                 plant['images'] = json.loads(plant['images'])
@@ -104,11 +97,6 @@ def get_plant_by_slug(slug: str) -> Optional[Dict]:
     if row:
         plant = dict(row)
         # Parse JSON fields
-        if plant['categories']:
-            try:
-                plant['categories'] = json.loads(plant['categories'])
-            except json.JSONDecodeError:
-                plant['categories'] = []
         if plant['images']:
             try:
                 plant['images'] = json.loads(plant['images'])
@@ -130,11 +118,6 @@ def get_all_plants() -> List[Dict]:
     for row in rows:
         plant = dict(row)
         # Parse JSON fields
-        if plant['categories']:
-            try:
-                plant['categories'] = json.loads(plant['categories'])
-            except json.JSONDecodeError:
-                plant['categories'] = []
         if plant['images']:
             try:
                 plant['images'] = json.loads(plant['images'])
@@ -153,8 +136,6 @@ def update_plant(plant_id: int, plant_data: Dict) -> bool:
     plant_data['updated_at'] = datetime.utcnow().isoformat() + 'Z'
     
     # Convert lists to JSON strings
-    if 'categories' in plant_data and isinstance(plant_data['categories'], list):
-        plant_data['categories'] = json.dumps(plant_data['categories'])
     if 'images' in plant_data and isinstance(plant_data['images'], list):
         plant_data['images'] = json.dumps(plant_data['images'])
     

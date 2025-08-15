@@ -75,9 +75,9 @@ def init_db():
             slug TEXT UNIQUE NOT NULL,
             name TEXT NOT NULL,
             latin TEXT,
-            categories TEXT,
             light TEXT CHECK (light IN ('full-sun', 'partial-sun', 'partial-shade', 'shade')),
             water TEXT CHECK (water IN ('low', 'moderate', 'high')),
+            soil TEXT CHECK (soil IN ('well-draining', 'moderate', 'retentive')),
             turtle_interaction TEXT CHECK (turtle_interaction IN ('ignores', 'grazes', 'loves', 'toxic')),
             pot_size_gal INTEGER,
             seasonality TEXT,
@@ -112,6 +112,11 @@ def index():
 def plants():
     """Plant list page"""
     return render_template('plants.html')
+
+@app.route('/plants/table')
+def plants_table():
+    """Plant table view for bulk editing"""
+    return render_template('plants_table.html')
 
 @app.route('/plant/<int:plant_id>')
 def plant_detail(plant_id):
@@ -158,7 +163,7 @@ def api_get_plants():
             plants = [p for p in plants if 
                      search_lower in p['name'].lower() or 
                      (p['latin'] and search_lower in p['latin'].lower()) or
-                     search_lower in str(p['categories']).lower()]
+                     (p['notes'] and search_lower in p['notes'].lower())]
         
         return jsonify({
             'success': True,
