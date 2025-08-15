@@ -1,0 +1,342 @@
+#!/usr/bin/env python3
+"""
+Floradex - A simple plant database application
+Local tool for managing plant information with images
+"""
+
+from flask import Flask, render_template, request, redirect, url_for, flash, jsonify, send_from_directory
+import sqlite3
+import os
+import uuid
+from datetime import datetime
+from werkzeug.utils import secure_filename
+from PIL import Image
+from db_utils import (
+    get_all_plants, get_plant_by_id, get_plant_by_slug,
+    create_plant, update_plant, delete_plant,
+    log_event, get_plant_events
+)
+
+app = Flask(__name__)
+app.secret_key = 'floradex-development-key-change-in-production'
+
+# Add custom filter for line breaks
+@app.template_filter('nl2br')
+def nl2br_filter(text):
+    """Convert newlines to HTML line breaks"""
+    if not text:
+        return text
+    return text.replace('\n', '<br>\n')
+
+DATABASE_PATH = 'database/plants.db'
+UPLOAD_FOLDER = 'static/images/plants'
+ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif', 'webp'}
+MAX_FILE_SIZE = 16 * 1024 * 1024  # 16MB
+
+app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
+app.config['MAX_CONTENT_LENGTH'] = MAX_FILE_SIZE
+
+def allowed_file(filename):
+    """Check if file extension is allowed"""
+    return '.' in filename and \
+           filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
+
+def process_image(image_path, max_size=(1200, 1200)):
+    """Resize image to reasonable size while maintaining aspect ratio"""
+    try:
+        with Image.open(image_path) as img:
+            # Convert RGBA to RGB if necessary
+            if img.mode in ('RGBA', 'LA', 'P'):
+                background = Image.new('RGB', img.size, (255, 255, 255))
+                if img.mode == 'P':
+                    img = img.convert('RGBA')
+                background.paste(img, mask=img.split()[-1] if img.mode == 'RGBA' else None)
+                img = background
+            
+            # Resize if larger than max_size
+            img.thumbnail(max_size, Image.Resampling.LANCZOS)
+            
+            # Save with optimization
+            img.save(image_path, 'JPEG', optimize=True, quality=85)
+    except Exception as e:
+        print(f"Error processing image {image_path}: {e}")
+        # If processing fails, leave original file
+
+def init_db():
+    """Initialize the SQLite database with plants table"""
+    os.makedirs('database', exist_ok=True)
+    
+    conn = sqlite3.connect(DATABASE_PATH)
+    cursor = conn.cursor()
+    
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS plants (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            slug TEXT UNIQUE NOT NULL,
+            name TEXT NOT NULL,
+            latin TEXT,
+            categories TEXT,
+            light TEXT CHECK (light IN ('full-sun', 'partial-sun', 'partial-shade', 'shade')),
+            water TEXT CHECK (water IN ('low', 'moderate', 'high')),
+            turtle_interaction TEXT CHECK (turtle_interaction IN ('ignores', 'grazes', 'loves', 'toxic')),
+            pot_size_gal INTEGER,
+            seasonality TEXT,
+            notes TEXT,
+            images TEXT,
+            created_at TEXT,
+            updated_at TEXT
+        )
+    ''')
+    
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            plant_id INTEGER,
+            event_type TEXT NOT NULL,
+            description TEXT,
+            event_date TEXT NOT NULL,
+            created_at TEXT,
+            FOREIGN KEY (plant_id) REFERENCES plants (id)
+        )
+    ''')
+    
+    conn.commit()
+    conn.close()
+
+@app.route('/')
+def index():
+    """Main page - list all plants"""
+    return render_template('index.html')
+
+@app.route('/plants')
+def plants():
+    """Plant list page"""
+    return render_template('plants.html')
+
+@app.route('/plant/<int:plant_id>')
+def plant_detail(plant_id):
+    """Individual plant detail page"""
+    plant = get_plant_by_id(plant_id)
+    
+    if not plant:
+        flash('Plant not found')
+        return redirect(url_for('plants'))
+    
+    # Get plant events
+    events = get_plant_events(plant_id)
+    plant['events'] = events
+    
+    return render_template('plant_detail.html', plant=plant)
+
+@app.route('/add_plant', methods=['GET', 'POST'])
+def add_plant():
+    """Add new plant form and handler"""
+    return render_template('add_plant.html')
+
+@app.route('/edit_plant/<int:plant_id>', methods=['GET'])
+def edit_plant(plant_id):
+    """Edit plant form"""
+    plant = get_plant_by_id(plant_id)
+    
+    if not plant:
+        flash('Plant not found')
+        return redirect(url_for('plants'))
+    
+    return render_template('edit_plant.html', plant=plant)
+
+# API Routes
+@app.route('/api/plants', methods=['GET'])
+def api_get_plants():
+    """Get all plants with optional search"""
+    try:
+        search = request.args.get('search', '').strip()
+        plants = get_all_plants()
+        
+        # Simple search filter
+        if search:
+            search_lower = search.lower()
+            plants = [p for p in plants if 
+                     search_lower in p['name'].lower() or 
+                     (p['latin'] and search_lower in p['latin'].lower()) or
+                     search_lower in str(p['categories']).lower()]
+        
+        return jsonify({
+            'success': True,
+            'plants': plants,
+            'count': len(plants)
+        })
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+@app.route('/api/plants/<int:plant_id>', methods=['GET'])
+def api_get_plant(plant_id):
+    """Get single plant by ID"""
+    try:
+        plant = get_plant_by_id(plant_id)
+        if not plant:
+            return jsonify({'success': False, 'error': 'Plant not found'}), 404
+        
+        # Get plant events
+        events = get_plant_events(plant_id)
+        plant['events'] = events
+        
+        return jsonify({
+            'success': True,
+            'plant': plant
+        })
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+@app.route('/api/plants', methods=['POST'])
+def api_create_plant():
+    """Create a new plant"""
+    try:
+        data = request.get_json()
+        if not data:
+            return jsonify({'success': False, 'error': 'No data provided'}), 400
+        
+        if not data.get('name'):
+            return jsonify({'success': False, 'error': 'Plant name is required'}), 400
+        
+        plant_id = create_plant(data)
+        plant = get_plant_by_id(plant_id)
+        
+        return jsonify({
+            'success': True,
+            'plant': plant,
+            'message': 'Plant created successfully'
+        }), 201
+    except ValueError as e:
+        return jsonify({'success': False, 'error': str(e)}), 400
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+@app.route('/api/plants/<int:plant_id>', methods=['PUT'])
+def api_update_plant(plant_id):
+    """Update a plant"""
+    try:
+        data = request.get_json()
+        if not data:
+            return jsonify({'success': False, 'error': 'No data provided'}), 400
+        
+        # Check if plant exists
+        existing_plant = get_plant_by_id(plant_id)
+        if not existing_plant:
+            return jsonify({'success': False, 'error': 'Plant not found'}), 404
+        
+        success = update_plant(plant_id, data)
+        if not success:
+            return jsonify({'success': False, 'error': 'Update failed'}), 500
+        
+        updated_plant = get_plant_by_id(plant_id)
+        return jsonify({
+            'success': True,
+            'plant': updated_plant,
+            'message': 'Plant updated successfully'
+        })
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+@app.route('/api/plants/<int:plant_id>', methods=['DELETE'])
+def api_delete_plant(plant_id):
+    """Delete a plant"""
+    try:
+        # Check if plant exists
+        existing_plant = get_plant_by_id(plant_id)
+        if not existing_plant:
+            return jsonify({'success': False, 'error': 'Plant not found'}), 404
+        
+        success = delete_plant(plant_id)
+        if not success:
+            return jsonify({'success': False, 'error': 'Delete failed'}), 500
+        
+        return jsonify({
+            'success': True,
+            'message': f'Plant "{existing_plant["name"]}" deleted successfully'
+        })
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+@app.route('/api/plants/<int:plant_id>/events', methods=['POST'])
+def api_log_event(plant_id):
+    """Log an event for a plant"""
+    try:
+        data = request.get_json()
+        if not data:
+            return jsonify({'success': False, 'error': 'No data provided'}), 400
+        
+        if not data.get('event_type'):
+            return jsonify({'success': False, 'error': 'Event type is required'}), 400
+        
+        # Check if plant exists
+        plant = get_plant_by_id(plant_id)
+        if not plant:
+            return jsonify({'success': False, 'error': 'Plant not found'}), 404
+        
+        event_id = log_event(
+            plant_id,
+            data['event_type'],
+            data.get('description'),
+            data.get('event_date')
+        )
+        
+        return jsonify({
+            'success': True,
+            'event_id': event_id,
+            'message': 'Event logged successfully'
+        }), 201
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+@app.route('/api/upload', methods=['POST'])
+def api_upload_image():
+    """Handle image upload"""
+    try:
+        if 'file' not in request.files:
+            return jsonify({'success': False, 'error': 'No file uploaded'}), 400
+        
+        file = request.files['file']
+        if file.filename == '':
+            return jsonify({'success': False, 'error': 'No file selected'}), 400
+        
+        if not allowed_file(file.filename):
+            return jsonify({
+                'success': False, 
+                'error': f'File type not allowed. Use: {", ".join(ALLOWED_EXTENSIONS)}'
+            }), 400
+        
+        # Create upload directory if it doesn't exist
+        os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
+        
+        # Generate unique filename
+        file_ext = file.filename.rsplit('.', 1)[1].lower()
+        unique_filename = f"{uuid.uuid4().hex}.{file_ext}"
+        file_path = os.path.join(app.config['UPLOAD_FOLDER'], unique_filename)
+        
+        # Save file
+        file.save(file_path)
+        
+        # Process/resize image
+        process_image(file_path)
+        
+        # Return web-accessible path
+        web_path = f"/images/plants/{unique_filename}"
+        
+        return jsonify({
+            'success': True,
+            'file_path': web_path,
+            'filename': unique_filename,
+            'message': 'Image uploaded successfully'
+        }), 201
+        
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+@app.route('/images/plants/<filename>')
+def serve_plant_image(filename):
+    """Serve plant images"""
+    return send_from_directory(app.config['UPLOAD_FOLDER'], filename)
+
+if __name__ == '__main__':
+    init_db()
+    app.run(debug=True, host='0.0.0.0', port=5000)

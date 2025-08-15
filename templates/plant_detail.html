@@ -1,0 +1,747 @@
+{% extends "base.html" %}
+
+{% block title %}{{ plant.name }} - Floradex{% endblock %}
+
+{% block content %}
+<div class="plant-detail">
+    <div class="detail-header">
+        <div class="back-button">
+            <a href="{{ url_for('plants') }}" class="btn btn-secondary">← Back to Plants</a>
+        </div>
+        <div class="detail-actions">
+            <a href="{{ url_for('edit_plant', plant_id=plant.id) }}" class="btn btn-primary">Edit Plant</a>
+            <button onclick="deleteConfirm()" class="btn btn-danger">Delete</button>
+        </div>
+    </div>
+
+    <div class="plant-content">
+        <div class="plant-images">
+            {% if plant.images and plant.images|length > 0 %}
+                <div class="image-gallery">
+                    {% for image in plant.images %}
+                        <img src="{{ image }}" alt="{{ plant.name }}" class="plant-photo" onclick="openImageModal('{{ image }}')">
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="no-image">
+                    <span class="plant-icon">🌿</span>
+                    <p>No photos yet</p>
+                </div>
+            {% endif %}
+        </div>
+
+        <div class="plant-info">
+            <h1 class="plant-title">{{ plant.name }}</h1>
+            {% if plant.latin %}
+                <p class="plant-latin">{{ plant.latin }}</p>
+            {% endif %}
+
+            <div class="care-requirements">
+                <h3>Care Requirements</h3>
+                
+                <div class="care-item">
+                    <label>Light Requirements</label>
+                    <div class="visual-indicator">
+                        <div class="light-scale">
+                            <div class="scale-track">
+                                <div class="scale-markers">
+                                    <span class="marker" data-level="shade">🌑</span>
+                                    <span class="marker" data-level="partial-shade">⛅</span>
+                                    <span class="marker" data-level="partial-sun">🌤️</span>
+                                    <span class="marker" data-level="full-sun">☀️</span>
+                                </div>
+                                <div class="scale-indicator light-{{ plant.light }}"></div>
+                            </div>
+                        </div>
+                        <span class="scale-label">{{ plant.light|title|replace('-', ' ') if plant.light else 'Not specified' }}</span>
+                    </div>
+                </div>
+
+                <div class="care-item">
+                    <label>Water Needs</label>
+                    <div class="visual-indicator">
+                        <div class="water-scale">
+                            <div class="scale-track">
+                                <div class="scale-markers">
+                                    <span class="marker" data-level="low">💧</span>
+                                    <span class="marker" data-level="moderate">💧💧</span>
+                                    <span class="marker" data-level="high">💧💧💧</span>
+                                </div>
+                                <div class="scale-indicator water-{{ plant.water }}"></div>
+                            </div>
+                        </div>
+                        <span class="scale-label">{{ plant.water|title if plant.water else 'Not specified' }}</span>
+                    </div>
+                </div>
+
+                <div class="care-item">
+                    <label>Turtle Interest</label>
+                    <div class="turtle-safety turtle-{{ plant.turtle_interaction }}">
+                        {% if plant.turtle_interaction == 'ignores' %}
+                            <span class="safety-icon">😐</span>
+                            <span>Turtle ignores this plant</span>
+                        {% elif plant.turtle_interaction == 'grazes' %}
+                            <span class="safety-icon">🐢</span>
+                            <span>Turtle grazes on this plant</span>
+                        {% elif plant.turtle_interaction == 'loves' %}
+                            <span class="safety-icon">💚</span>
+                            <span>Turtle loves this plant</span>
+                        {% elif plant.turtle_interaction == 'toxic' %}
+                            <span class="safety-icon">☠️</span>
+                            <span>Toxic to turtles</span>
+                        {% else %}
+                            <span class="safety-icon">❓</span>
+                            <span>Not specified</span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <div class="plant-details">
+                {% if plant.categories and plant.categories|length > 0 %}
+                    <div class="detail-item">
+                        <label>Categories</label>
+                        <div class="category-tags">
+                            {% for category in plant.categories %}
+                                <span class="category-tag">{{ category }}</span>
+                            {% endfor %}
+                        </div>
+                    </div>
+                {% endif %}
+
+                {% if plant.pot_size_gal %}
+                    <div class="detail-item">
+                        <label>Pot Size</label>
+                        <span class="detail-value">{{ plant.pot_size_gal }} gallon{{ 's' if plant.pot_size_gal != 1 else '' }}</span>
+                    </div>
+                {% endif %}
+
+                {% if plant.seasonality %}
+                    <div class="detail-item">
+                        <label>Seasonality</label>
+                        <span class="detail-value">{{ plant.seasonality|title }}</span>
+                    </div>
+                {% endif %}
+
+                {% if plant.notes %}
+                    <div class="detail-item">
+                        <label>Notes</label>
+                        <div class="notes-content">{{ plant.notes|nl2br|safe }}</div>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="plant-events">
+        <div class="events-header">
+            <h3>Activity Log</h3>
+            <button onclick="addEvent()" class="btn btn-secondary btn-small">Log Event</button>
+        </div>
+        
+        <div id="eventsList" class="events-list">
+            {% if plant.events and plant.events|length > 0 %}
+                {% for event in plant.events %}
+                    <div class="event-item">
+                        <div class="event-date">{{ event.event_date[:10] }}</div>
+                        <div class="event-content">
+                            <span class="event-type">{{ event.event_type|title }}</span>
+                            {% if event.description %}
+                                <span class="event-description">{{ event.description }}</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                {% endfor %}
+            {% else %}
+                <div class="no-events">
+                    <p>No events logged yet</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Event Modal -->
+<div id="eventModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>Log Event</h3>
+            <span class="close" onclick="closeEventModal()">&times;</span>
+        </div>
+        <form id="eventForm">
+            <div class="form-group">
+                <label for="eventType">Event Type</label>
+                <select id="eventType" required>
+                    <option value="">Select event type</option>
+                    <option value="watered">Watered</option>
+                    <option value="fertilized">Fertilized</option>
+                    <option value="pruned">Pruned</option>
+                    <option value="repotted">Repotted</option>
+                    <option value="planted">Planted</option>
+                    <option value="moved">Moved</option>
+                    <option value="other">Other</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="eventDescription">Description (optional)</label>
+                <textarea id="eventDescription" placeholder="Additional details..."></textarea>
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary">Log Event</button>
+                <button type="button" onclick="closeEventModal()" class="btn btn-secondary">Cancel</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Image Modal -->
+<div id="imageModal" class="modal">
+    <div class="modal-content image-modal-content">
+        <span class="close" onclick="closeImageModal()">&times;</span>
+        <img id="modalImage" src="" alt="">
+    </div>
+</div>
+
+<style>
+.plant-detail {
+    max-width: 1200px;
+    margin: 0 auto;
+}
+
+.detail-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 2rem;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.btn-secondary {
+    background: #333;
+    color: #e0e0e0;
+    text-decoration: none;
+    padding: 12px 24px;
+    border-radius: 8px;
+    border: none;
+    font-size: 16px;
+    cursor: pointer;
+    transition: background 0.2s;
+    display: inline-block;
+}
+
+.btn-secondary:hover {
+    background: #5a6268;
+}
+
+.btn-danger {
+    background: #dc3545;
+    color: white;
+    border: none;
+    padding: 12px 24px;
+    border-radius: 8px;
+    font-size: 16px;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.btn-danger:hover {
+    background: #c82333;
+}
+
+.btn-small {
+    padding: 8px 16px;
+    font-size: 14px;
+}
+
+.detail-actions {
+    display: flex;
+    gap: 1rem;
+}
+
+.plant-content {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 3rem;
+    margin-bottom: 3rem;
+}
+
+.plant-images {
+    background: white;
+    border-radius: 12px;
+    padding: 1.5rem;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+}
+
+.image-gallery {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1rem;
+}
+
+.plant-photo {
+    width: 100%;
+    height: 200px;
+    object-fit: cover;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: transform 0.2s;
+}
+
+.plant-photo:hover {
+    transform: scale(1.02);
+}
+
+.no-image {
+    text-align: center;
+    padding: 3rem;
+    color: #666;
+}
+
+.plant-icon {
+    font-size: 4rem;
+    display: block;
+    margin-bottom: 1rem;
+}
+
+.plant-info {
+    background: #1f1f1f;
+    border-radius: 12px;
+    padding: 2rem;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+}
+
+.plant-title {
+    font-size: 2.5rem;
+    color: #4ade80;
+    margin-bottom: 0.5rem;
+}
+
+.plant-latin {
+    font-style: italic;
+    color: #666;
+    font-size: 1.2rem;
+    margin-bottom: 2rem;
+}
+
+.care-requirements h3 {
+    color: #4ade80;
+    margin-bottom: 1.5rem;
+    font-size: 1.3rem;
+}
+
+.care-item {
+    margin-bottom: 2rem;
+}
+
+.care-item label {
+    display: block;
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+    color: #333;
+}
+
+.visual-indicator {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.scale-track {
+    position: relative;
+    width: 200px;
+    height: 40px;
+    background: #333;
+    border-radius: 20px;
+    overflow: hidden;
+}
+
+.scale-markers {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    height: 100%;
+    padding: 0 10px;
+    position: relative;
+    z-index: 2;
+}
+
+.scale-indicator {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 100%;
+    border-radius: 20px;
+    transition: width 0.3s ease;
+}
+
+/* Light scale positions */
+.light-shade { width: 25%; background: #6c757d; }
+.light-partial-shade { width: 50%; background: #9da5aa; }
+.light-partial-sun { width: 75%; background: #ffc107; }
+.light-full-sun { width: 100%; background: #fd7e14; }
+
+/* Water scale positions */
+.water-low { width: 33%; background: #17a2b8; }
+.water-moderate { width: 66%; background: #007bff; }
+.water-high { width: 100%; background: #0056b3; }
+
+.scale-label {
+    font-weight: 500;
+    color: #333;
+}
+
+.turtle-safety {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-weight: 500;
+}
+
+.turtle-ignores {
+    background: #e9ecef;
+    color: #495057;
+}
+
+.turtle-grazes {
+    background: #d1ecf1;
+    color: #0c5460;
+}
+
+.turtle-loves {
+    background: #d4edda;
+    color: #155724;
+}
+
+.turtle-toxic {
+    background: #f8d7da;
+    color: #721c24;
+}
+
+.plant-details {
+    margin-top: 2rem;
+    padding-top: 2rem;
+    border-top: 1px solid #e0e0e0;
+}
+
+.detail-item {
+    margin-bottom: 1.5rem;
+}
+
+.detail-item label {
+    display: block;
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+    color: #333;
+}
+
+.detail-value {
+    color: #666;
+    font-size: 1.1rem;
+}
+
+.category-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.category-tag {
+    background: #e9ecef;
+    color: #495057;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 0.9rem;
+}
+
+.notes-content {
+    color: #666;
+    line-height: 1.6;
+    white-space: pre-wrap;
+}
+
+.plant-events {
+    background: #1f1f1f;
+    border-radius: 12px;
+    padding: 2rem;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+}
+
+.events-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1.5rem;
+}
+
+.events-header h3 {
+    color: #4ade80;
+    margin: 0;
+}
+
+.events-list {
+    max-height: 400px;
+    overflow-y: auto;
+}
+
+.event-item {
+    display: flex;
+    gap: 1rem;
+    padding: 1rem;
+    border-bottom: 1px solid #e0e0e0;
+}
+
+.event-item:last-child {
+    border-bottom: none;
+}
+
+.event-date {
+    font-weight: 600;
+    color: #666;
+    min-width: 80px;
+}
+
+.event-content {
+    flex: 1;
+}
+
+.event-type {
+    font-weight: 600;
+    color: #4ade80;
+    display: block;
+}
+
+.event-description {
+    color: #666;
+    font-size: 0.9rem;
+}
+
+.no-events {
+    text-align: center;
+    padding: 2rem;
+    color: #666;
+}
+
+/* Modal styles */
+.modal {
+    display: none;
+    position: fixed;
+    z-index: 1000;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0,0,0,0.5);
+}
+
+.modal-content {
+    background-color: #1f1f1f;
+    margin: 10% auto;
+    padding: 2rem;
+    border-radius: 12px;
+    width: 90%;
+    max-width: 500px;
+    position: relative;
+}
+
+.image-modal-content {
+    max-width: 90%;
+    max-height: 90%;
+    padding: 0;
+    background: transparent;
+}
+
+.image-modal-content img {
+    width: 100%;
+    height: auto;
+    border-radius: 8px;
+}
+
+.modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1.5rem;
+}
+
+.modal-header h3 {
+    margin: 0;
+    color: #4ade80;
+}
+
+.close {
+    color: #aaa;
+    font-size: 28px;
+    font-weight: bold;
+    cursor: pointer;
+    position: absolute;
+    top: 10px;
+    right: 15px;
+    z-index: 1001;
+}
+
+.close:hover {
+    color: #000;
+}
+
+.form-group {
+    margin-bottom: 1.5rem;
+}
+
+.form-group label {
+    display: block;
+    margin-bottom: 0.5rem;
+    font-weight: 600;
+    color: #333;
+}
+
+.form-group select,
+.form-group textarea {
+    width: 100%;
+    padding: 12px;
+    border: 2px solid #333;
+    border-radius: 8px;
+    font-size: 16px;
+    background: #121212;
+    color: #e0e0e0;
+}
+
+.form-group textarea {
+    min-height: 100px;
+    resize: vertical;
+}
+
+.form-actions {
+    display: flex;
+    gap: 1rem;
+    justify-content: flex-end;
+}
+
+@media (max-width: 768px) {
+    .plant-content {
+        grid-template-columns: 1fr;
+        gap: 2rem;
+    }
+    
+    .detail-header {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    
+    .detail-actions {
+        justify-content: center;
+    }
+    
+    .plant-title {
+        font-size: 2rem;
+    }
+    
+    .scale-track {
+        width: 150px;
+    }
+    
+    .events-header {
+        flex-direction: column;
+        gap: 1rem;
+        align-items: stretch;
+    }
+    
+    .form-actions {
+        flex-direction: column;
+    }
+}
+</style>
+
+<script>
+const plantId = {{ plant.id }};
+
+function addEvent() {
+    document.getElementById('eventModal').style.display = 'block';
+}
+
+function closeEventModal() {
+    document.getElementById('eventModal').style.display = 'none';
+    document.getElementById('eventForm').reset();
+}
+
+function openImageModal(imageSrc) {
+    document.getElementById('modalImage').src = imageSrc;
+    document.getElementById('imageModal').style.display = 'block';
+}
+
+function closeImageModal() {
+    document.getElementById('imageModal').style.display = 'none';
+}
+
+// Event form submission
+document.getElementById('eventForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    
+    const eventType = document.getElementById('eventType').value;
+    const description = document.getElementById('eventDescription').value;
+    
+    try {
+        const response = await fetch(`/api/plants/${plantId}/events`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                event_type: eventType,
+                description: description
+            })
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+            // Reload page to show new event
+            location.reload();
+        } else {
+            alert('Error logging event: ' + data.error);
+        }
+    } catch (error) {
+        alert('Error logging event: ' + error.message);
+    }
+});
+
+function deleteConfirm() {
+    if (confirm('Are you sure you want to delete this plant? This action cannot be undone.')) {
+        deletePlant();
+    }
+}
+
+async function deletePlant() {
+    try {
+        const response = await fetch(`/api/plants/${plantId}`, {
+            method: 'DELETE'
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+            window.location.href = '/plants';
+        } else {
+            alert('Error deleting plant: ' + data.error);
+        }
+    } catch (error) {
+        alert('Error deleting plant: ' + error.message);
+    }
+}
+
+// Close modals when clicking outside
+window.onclick = function(event) {
+    const eventModal = document.getElementById('eventModal');
+    const imageModal = document.getElementById('imageModal');
+    
+    if (event.target === eventModal) {
+        closeEventModal();
+    }
+    if (event.target === imageModal) {
+        closeImageModal();
+    }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block title %}Floradex - Plant Database{% endblock %}
+
+{% block content %}
+<div style="text-align: center; padding: 2rem 0;">
+    <h2>Welcome to Floradex</h2>
+    <p style="font-size: 1.2rem; margin: 1rem 0; color: #666;">
+        Your personal plant database and care tracker
+    </p>
+    
+    <div style="margin: 2rem 0;">
+        <a href="{{ url_for('plants') }}" class="btn" style="margin-right: 1rem;">View Plants</a>
+        <a href="{{ url_for('add_plant') }}" class="btn">Add New Plant</a>
+    </div>
+    
+    <div style="margin-top: 3rem; padding: 2rem; background: #1f1f1f; border: 1px solid #333; border-radius: 8px; text-align: left;">
+        <h3 style="color: #e0e0e0;">Features</h3>
+        <ul style="margin-top: 1rem; line-height: 2; color: #b0b0b0;">
+            <li>📝 Track plant care information</li>
+            <li>📸 Upload and manage plant photos</li>
+            <li>🌱 Organize by categories and care needs</li>
+            <li>🐢 Track turtle interest levels</li>
+            <li>☀️ Light and water requirements</li>
+        </ul>
+    </div>
+</div>
+{% endblock %}
