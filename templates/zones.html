@@ -207,6 +207,15 @@
     background: #1d4ed8;
 }
 
+.btn-water {
+    background: #4ade80;
+    color: #121212;
+}
+
+.btn-water:hover {
+    background: #22c55e;
+}
+
 .loading {
     text-align: center;
     padding: 3rem;
@@ -304,6 +313,7 @@ function renderZones() {
             <div class="zone-stats">
                 <span class="plant-count">${zone.plant_count} plant${zone.plant_count !== 1 ? 's' : ''}</span>
                 <div class="zone-actions">
+                    <button onclick="wateringChecklist(event, ${zone.id})" class="btn btn-small btn-water">💧 Water</button>
                     <button onclick="editZone(event, ${zone.id})" class="btn btn-small btn-edit">✏️ Edit</button>
                 </div>
             </div>
@@ -318,6 +328,11 @@ function viewZone(zoneId) {
 function editZone(event, zoneId) {
     event.stopPropagation(); // Prevent triggering viewZone
     window.location.href = `/zone/${zoneId}/edit`;
+}
+
+function wateringChecklist(event, zoneId) {
+    event.stopPropagation(); // Prevent triggering viewZone
+    window.location.href = `/zone/${zoneId}/watering`;
 }
 
 function showError(message) {

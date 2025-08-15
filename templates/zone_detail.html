@@ -9,7 +9,8 @@
             <a href="{{ url_for('index') }}" class="btn btn-secondary">← Back to Zones</a>
         </div>
         <div class="detail-actions">
-            <a href="{{ url_for('edit_zone', zone_id=zone.id) }}" class="btn btn-primary">✏️ Edit Zone</a>
+            <a href="{{ url_for('zone_watering', zone_id=zone.id) }}" class="btn btn-primary">💧 Watering Checklist</a>
+            <a href="{{ url_for('edit_zone', zone_id=zone.id) }}" class="btn btn-secondary">✏️ Edit Zone</a>
         </div>
     </div>
 

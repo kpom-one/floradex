@@ -8,7 +8,7 @@ from flask import Flask, render_template, request, redirect, url_for, flash, jso
 import sqlite3
 import os
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from werkzeug.utils import secure_filename
 from PIL import Image
 from db_utils import (
@@ -65,6 +65,46 @@ def process_image(image_path, max_size=(1200, 1200)):
     except Exception as e:
         print(f"Error processing image {image_path}: {e}")
         # If processing fails, leave original file
+
+def calculate_days_since_watering(last_watering_event):
+    """Calculate days since last watering"""
+    if not last_watering_event:
+        return None  # Never watered
+    
+    try:
+        # Parse the event date
+        event_date = datetime.fromisoformat(last_watering_event['event_date'].replace('Z', '+00:00'))
+        now = datetime.now(event_date.tzinfo)
+        delta = now - event_date
+        return delta.days
+    except:
+        return None
+
+def calculate_water_status(plant, last_watering_event):
+    """Calculate watering status based on plant water needs and last watering"""
+    water_need = plant.get('water', 'moderate')
+    days_since = calculate_days_since_watering(last_watering_event)
+    
+    # Define watering frequency thresholds
+    thresholds = {
+        'low': {'good': 7, 'due': 14, 'overdue': 21},      # Weekly to bi-weekly
+        'moderate': {'good': 3, 'due': 7, 'overdue': 10},  # 2-3 times per week  
+        'high': {'good': 1, 'due': 3, 'overdue': 5}        # Daily to every few days
+    }
+    
+    if days_since is None:
+        return 'never_watered'
+    
+    threshold = thresholds.get(water_need, thresholds['moderate'])
+    
+    if days_since <= threshold['good']:
+        return 'good'           # Recently watered
+    elif days_since <= threshold['due']:
+        return 'due'            # Due for watering
+    elif days_since <= threshold['overdue']:
+        return 'overdue'        # Overdue for watering
+    else:
+        return 'critical'       # Critically overdue
 
 def init_db():
     """Initialize the SQLite database with plants table"""
@@ -369,6 +409,17 @@ def edit_zone(zone_id):
     
     return render_template('edit_zone.html', zone=zone)
 
+@app.route('/zone/<int:zone_id>/watering', methods=['GET'])
+def zone_watering(zone_id):
+    """Zone watering checklist view"""
+    zone = get_zone_by_id(zone_id)
+    
+    if not zone:
+        flash('Zone not found')
+        return redirect(url_for('index'))
+    
+    return render_template('zone_watering.html', zone=zone)
+
 @app.route('/zone/<int:zone_id>/associate', methods=['GET'])
 def associate_plant(zone_id):
     """Associate plant to zone page"""
@@ -510,6 +561,98 @@ def api_associate_plant_zone(plant_id):
             'success': True,
             'message': f'Plant "{plant["name"]}" associated with zone "{zone["name"]}"'
         })
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+@app.route('/api/zone/<int:zone_id>/watering-status', methods=['GET'])
+def api_zone_watering_status(zone_id):
+    """Get watering status for all plants in a zone"""
+    try:
+        zone = get_zone_by_id(zone_id)
+        if not zone:
+            return jsonify({'success': False, 'error': 'Zone not found'}), 404
+        
+        zone_with_plants = get_zone_with_plants(zone_id)
+        plants = zone_with_plants.get('plants', [])
+        
+        # Calculate watering status for each plant
+        watering_data = []
+        for plant in plants:
+            # Get last watering event
+            events = get_plant_events(plant['id'])
+            last_watering = None
+            
+            for event in events:
+                if event['event_type'] == 'watered':
+                    last_watering = event
+                    break
+            
+            watering_data.append({
+                'plant': plant,
+                'last_watering': last_watering,
+                'days_since_water': calculate_days_since_watering(last_watering),
+                'water_status': calculate_water_status(plant, last_watering)
+            })
+        
+        return jsonify({
+            'success': True,
+            'zone': zone,
+            'watering_data': watering_data
+        })
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+@app.route('/api/plants/<int:plant_id>/water', methods=['POST'])
+def api_water_plant(plant_id):
+    """Log that a plant was watered"""
+    try:
+        data = request.get_json() or {}
+        
+        # Check if plant exists
+        plant = get_plant_by_id(plant_id)
+        if not plant:
+            return jsonify({'success': False, 'error': 'Plant not found'}), 404
+        
+        # Log watering event
+        event_id = log_event(
+            plant_id,
+            'watered',
+            data.get('description', 'Plant watered'),
+            data.get('event_date')
+        )
+        
+        return jsonify({
+            'success': True,
+            'event_id': event_id,
+            'message': f'Logged watering for {plant["name"]}'
+        }), 201
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+@app.route('/api/plants/<int:plant_id>/skip-water', methods=['POST'])
+def api_skip_water_plant(plant_id):
+    """Log that watering was skipped for a plant"""
+    try:
+        data = request.get_json() or {}
+        
+        # Check if plant exists
+        plant = get_plant_by_id(plant_id)
+        if not plant:
+            return jsonify({'success': False, 'error': 'Plant not found'}), 404
+        
+        # Log skip event
+        event_id = log_event(
+            plant_id,
+            'watering_skipped',
+            data.get('description', 'Watering skipped intentionally'),
+            data.get('event_date')
+        )
+        
+        return jsonify({
+            'success': True,
+            'event_id': event_id,
+            'message': f'Logged watering skip for {plant["name"]}'
+        }), 201
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)}), 500
 

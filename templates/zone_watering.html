@@ -1,0 +1,525 @@
+{% extends "base.html" %}
+
+{% block title %}Watering - {{ zone.name }} - Floradex{% endblock %}
+
+{% block content %}
+<div class="watering-container">
+    <div class="watering-header">
+        <div class="header-left">
+            <a href="{{ url_for('zone_detail', zone_id=zone.id) }}" class="back-btn">← Back to {{ zone.name }}</a>
+            <h2>💧 Watering Checklist</h2>
+        </div>
+        <div class="zone-progress">
+            <div class="progress-circle">
+                <span id="completionPercent">0%</span>
+            </div>
+            <div class="progress-stats">
+                <div id="plantsGood" class="stat good">0 Happy</div>
+                <div id="plantsDue" class="stat due">0 Due</div>
+                <div id="plantsOverdue" class="stat overdue">0 Overdue</div>
+            </div>
+        </div>
+    </div>
+
+
+    <div id="wateringContent" class="watering-content">
+        <div class="loading">Loading watering status...</div>
+    </div>
+</div>
+
+<style>
+.watering-container {
+    max-width: 1200px;
+    margin: 0 auto;
+}
+
+.watering-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 2rem;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.header-left h2 {
+    font-size: 2rem;
+    color: #4ade80;
+    margin: 0;
+}
+
+.back-btn {
+    color: #999;
+    text-decoration: none;
+    font-size: 0.9rem;
+    margin-bottom: 0.5rem;
+    display: block;
+    transition: color 0.2s;
+}
+
+.back-btn:hover {
+    color: #4ade80;
+}
+
+.zone-progress {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+}
+
+.progress-circle {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    background: conic-gradient(#4ade80 0deg, #333 0deg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    transition: background 0.3s ease;
+}
+
+.progress-circle::before {
+    content: '';
+    position: absolute;
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    background: #121212;
+}
+
+.progress-circle span {
+    position: relative;
+    z-index: 1;
+    font-weight: 600;
+    font-size: 0.9rem;
+    color: #4ade80;
+}
+
+.progress-stats {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+}
+
+.stat {
+    font-size: 0.9rem;
+    font-weight: 500;
+    padding: 4px 8px;
+    border-radius: 12px;
+}
+
+.stat.good {
+    background: #1e3a1e;
+    color: #4ade80;
+}
+
+.stat.due {
+    background: #3a2e1e;
+    color: #fbbf24;
+}
+
+.stat.overdue {
+    background: #3a1e1e;
+    color: #f87171;
+}
+
+
+.watering-content {
+    min-height: 200px;
+}
+
+/* Icon View Styles */
+.icon-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 1rem;
+    margin-bottom: 2rem;
+}
+
+.plant-icon {
+    background: #1f1f1f;
+    border-radius: 12px;
+    padding: 1rem;
+    text-align: center;
+    transition: all 0.2s;
+    border: 2px solid transparent;
+    position: relative;
+}
+
+.plant-icon:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+}
+
+.plant-icon.good {
+    border-color: #4ade80;
+}
+
+.plant-icon.due {
+    border-color: #fbbf24;
+}
+
+.plant-icon.overdue {
+    border-color: #f87171;
+}
+
+.plant-icon.critical {
+    border-color: #dc2626;
+    animation: pulse 1.5s infinite;
+}
+
+.plant-icon.never_watered {
+    border-color: #6b7280;
+    opacity: 0.7;
+}
+
+@keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.7; }
+}
+
+.plant-clickable {
+    cursor: pointer;
+    display: block;
+    color: inherit;
+    text-decoration: none;
+}
+
+.plant-clickable:hover .plant-name-small {
+    color: #4ade80;
+}
+
+.plant-image-small {
+    width: 60px;
+    height: 60px;
+    border-radius: 8px;
+    background: #2a2a2a;
+    margin: 0 auto 0.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5rem;
+    overflow: hidden;
+}
+
+.plant-image-small img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.plant-name-small {
+    font-size: 0.8rem;
+    color: #e0e0e0;
+    margin-bottom: 0.3rem;
+    font-weight: 500;
+    transition: color 0.2s;
+    height: 2.4rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    line-height: 1.2;
+}
+
+.water-status-icon {
+    font-size: 1.2rem;
+    margin-bottom: 0.3rem;
+}
+
+.days-since {
+    font-size: 0.7rem;
+    color: #999;
+    margin-bottom: 0.5rem;
+}
+
+.plant-actions-small {
+    display: flex;
+    gap: 0.3rem;
+    justify-content: center;
+    margin-top: 0.5rem;
+}
+
+.water-btn-small {
+    background: #2563eb;
+    color: white;
+    border: 2px solid #1d4ed8;
+    border-radius: 50%;
+    padding: 10px;
+    font-size: 1.8rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-weight: 500;
+    width: 48px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.3);
+}
+
+.water-btn-small:hover {
+    background: #1d4ed8;
+    border-color: #1e40af;
+    transform: scale(1.15);
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.4);
+}
+
+
+.loading {
+    text-align: center;
+    padding: 3rem;
+    color: #666;
+    font-size: 1.2rem;
+}
+
+@media (max-width: 768px) {
+    .watering-header {
+        flex-direction: column;
+        text-align: center;
+    }
+    
+    .zone-progress {
+        flex-direction: column;
+    }
+    
+    .icon-grid {
+        grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+        gap: 0.8rem;
+    }
+    
+    .plant-item {
+        flex-direction: column;
+        text-align: center;
+    }
+    
+    .plant-actions {
+        width: 100%;
+        justify-content: center;
+    }
+}
+</style>
+
+<script>
+let wateringData = [];
+
+document.addEventListener('DOMContentLoaded', function() {
+    loadWateringData();
+});
+
+async function loadWateringData() {
+    try {
+        const response = await fetch(`/api/zone/{{ zone.id }}/watering-status`);
+        const data = await response.json();
+        
+        if (data.success) {
+            wateringData = data.watering_data;
+            renderWateringData();
+            updateProgress();
+        } else {
+            showError('Failed to load watering data: ' + data.error);
+        }
+    } catch (error) {
+        showError('Error loading watering data: ' + error.message);
+    }
+}
+
+function renderWateringData() {
+    const content = document.getElementById('wateringContent');
+    
+    if (wateringData.length === 0) {
+        content.innerHTML = `
+            <div class="loading">
+                <h3>No plants in this zone</h3>
+                <p>Add some plants to start tracking watering!</p>
+            </div>
+        `;
+        return;
+    }
+    
+    renderIconView();
+}
+
+function renderIconView() {
+    const content = document.getElementById('wateringContent');
+    
+    content.innerHTML = `
+        <div class="icon-grid">
+            ${wateringData.map(item => `
+                <div class="plant-icon ${item.water_status}">
+                    <a href="/plant/${item.plant.id}" class="plant-clickable">
+                        <div class="plant-image-small">
+                            ${item.plant.images && item.plant.images.length > 0 
+                                ? `<img src="${item.plant.images[0]}" alt="${item.plant.name}" onerror="this.parentElement.innerHTML='🌱';">`
+                                : '🌱'
+                            }
+                        </div>
+                        <div class="plant-name-small">${escapeHtml(item.plant.name)}</div>
+                        <div class="water-status-icon">${getStatusIcon(item.water_status)}</div>
+                        <div class="days-since">${getDaysText(item.days_since_water)}</div>
+                    </a>
+                    ${needsWateringButton(item) ? `
+                        <div class="plant-actions-small">
+                            <button class="water-btn-small" onclick="waterPlant(${item.plant.id}, '${escapeHtml(item.plant.name)}')">
+                                🪣
+                            </button>
+                        </div>
+                    ` : ''}
+                </div>
+            `).join('')}
+        </div>
+    `;
+}
+
+
+function needsWateringButton(item) {
+    // Show watering buttons for plants that:
+    // 1. Have never been watered, OR
+    // 2. Haven't been watered today (days_since_water > 0 or null)
+    return item.water_status === 'never_watered' || 
+           item.days_since_water === null || 
+           item.days_since_water > 0;
+}
+
+function updateProgress() {
+    const total = wateringData.length;
+    if (total === 0) return;
+    
+    const counts = {
+        good: 0,
+        due: 0,
+        overdue: 0,
+        critical: 0,
+        never_watered: 0
+    };
+    
+    wateringData.forEach(item => {
+        counts[item.water_status]++;
+    });
+    
+    // Calculate completion percentage (good plants / total plants)
+    const completion = Math.round((counts.good / total) * 100);
+    
+    // Update progress circle
+    const circle = document.querySelector('.progress-circle');
+    const degrees = (completion / 100) * 360;
+    circle.style.background = `conic-gradient(#4ade80 ${degrees}deg, #333 ${degrees}deg)`;
+    document.getElementById('completionPercent').textContent = `${completion}%`;
+    
+    // Update stats
+    document.getElementById('plantsGood').textContent = `${counts.good} Happy`;
+    document.getElementById('plantsDue').textContent = `${counts.due + counts.never_watered} Due`;
+    document.getElementById('plantsOverdue').textContent = `${counts.overdue + counts.critical} Overdue`;
+}
+
+async function waterPlant(plantId, plantName) {
+    try {
+        const response = await fetch(`/api/plants/${plantId}/water`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                description: `Watered ${plantName} via watering checklist`
+            })
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+            // Reload watering data to update status
+            loadWateringData();
+            showSuccess(`✅ Watered ${plantName}!`);
+        } else {
+            showError('Failed to log watering: ' + data.error);
+        }
+    } catch (error) {
+        showError('Error logging watering: ' + error.message);
+    }
+}
+
+async function skipPlant(plantId, plantName) {
+    try {
+        const response = await fetch(`/api/plants/${plantId}/skip-water`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                description: `Watering skipped for ${plantName} via watering checklist`
+            })
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+            showSuccess(`⏭️ Skipped ${plantName}`);
+        } else {
+            showError('Failed to log skip: ' + data.error);
+        }
+    } catch (error) {
+        showError('Error logging skip: ' + error.message);
+    }
+}
+
+function viewPlant(plantId) {
+    window.location.href = `/plant/${plantId}`;
+}
+
+function getStatusIcon(status) {
+    const icons = {
+        good: '✅',
+        due: '🟡',
+        overdue: '🟠', 
+        critical: '🔴',
+        never_watered: '❓'
+    };
+    return icons[status] || '❓';
+}
+
+function getStatusText(status) {
+    const texts = {
+        good: 'Well Watered',
+        due: 'Due Soon',
+        overdue: 'Overdue',
+        critical: 'Critical!',
+        never_watered: 'Never Watered'
+    };
+    return texts[status] || 'Unknown';
+}
+
+function getDaysText(days) {
+    if (days === null) return 'Never watered';
+    if (days === 0) return 'Watered today';
+    if (days === 1) return '1 day ago';
+    return `${days} days ago`;
+}
+
+
+function showError(message) {
+    // You could implement a toast notification here
+    console.error(message);
+    alert(message);
+}
+
+function showSuccess(message) {
+    // You could implement a toast notification here
+    console.log(message);
+    // Simple success feedback for now
+    const header = document.querySelector('.watering-header h2');
+    const original = header.textContent;
+    header.textContent = message;
+    setTimeout(() => {
+        header.textContent = original;
+    }, 2000);
+}
+
+function escapeHtml(text) {
+    if (!text) return '';
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+</script>
+{% endblock %}
