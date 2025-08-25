@@ -6,7 +6,9 @@
 <div class="zones-container">
     <div class="zones-header">
         <h2>🌿 My Garden Zones</h2>
-        <a href="{{ url_for('add_zone') }}" class="btn btn-primary">➕ Add New Zone</a>
+        {% if is_authenticated %}
+            <a href="{{ url_for('add_zone') }}" class="btn btn-primary">➕ Add New Zone</a>
+        {% endif %}
     </div>
 
     <div id="zonesGrid" class="zones-grid">
@@ -216,6 +218,7 @@
     background: #22c55e;
 }
 
+
 .loading {
     text-align: center;
     padding: 3rem;
@@ -269,6 +272,7 @@
 
 <script>
 let zonesData = [];
+const isAuthenticated = {{ 'true' if is_authenticated else 'false' }};
 
 document.addEventListener('DOMContentLoaded', function() {
     loadZones();
@@ -314,7 +318,10 @@ function renderZones() {
                 <span class="plant-count">${zone.plant_count} plant${zone.plant_count !== 1 ? 's' : ''}</span>
                 <div class="zone-actions">
                     <button onclick="wateringChecklist(event, ${zone.id})" class="btn btn-small btn-water">💧 Water</button>
-                    <button onclick="editZone(event, ${zone.id})" class="btn btn-small btn-edit">✏️ Edit</button>
+                    ${isAuthenticated ? 
+                        `<button onclick="editZone(event, ${zone.id})" class="btn btn-small btn-edit">✏️ Edit</button>` : 
+                        ''
+                    }
                 </div>
             </div>
         </div>

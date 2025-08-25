@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: floradex
+    runtime: python3
+    plan: free
+    buildCommand: "pip install -r requirements.txt && python build.py"
+    startCommand: "gunicorn app:app"
+    disk:
+      name: floradex-data
+      mountPath: /opt/render/project/src/data
+      sizeGB: 1
+    envVars:
+      - key: DATABASE_URL
+        value: # Leave empty to use SQLite
+      - key: FLORADEX_ADMIN_USER
+        value: admin
+      - key: FLORADEX_ADMIN_PASSWORD
+        generateValue: true
+      - key: SECRET_KEY
+        generateValue: true

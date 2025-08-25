@@ -303,6 +303,7 @@
 
 <script>
 let wateringData = [];
+const isAuthenticated = {{ 'true' if is_authenticated else 'false' }};
 
 document.addEventListener('DOMContentLoaded', function() {
     loadWateringData();
@@ -359,7 +360,7 @@ function renderIconView() {
                         <div class="water-status-icon">${getStatusIcon(item.water_status)}</div>
                         <div class="days-since">${getDaysText(item.days_since_water)}</div>
                     </a>
-                    ${needsWateringButton(item) ? `
+                    ${needsWateringButton(item) && isAuthenticated ? `
                         <div class="plant-actions-small">
                             <button class="water-btn-small" onclick="waterPlant(${item.plant.id}, '${escapeHtml(item.plant.name)}')">
                                 🪣

@@ -4,13 +4,14 @@ Floradex - A simple plant database application
 Local tool for managing plant information with images
 """
 
-from flask import Flask, render_template, request, redirect, url_for, flash, jsonify, send_from_directory
+from flask import Flask, render_template, request, redirect, url_for, flash, jsonify, send_from_directory, Response
 import sqlite3
 import os
 import uuid
 from datetime import datetime, timedelta
 from werkzeug.utils import secure_filename
 from PIL import Image
+from functools import wraps
 from db_utils import (
     get_all_plants, get_plant_by_id, get_plant_by_slug,
     create_plant, update_plant, delete_plant,
@@ -20,9 +21,36 @@ from zone_utils import (
     get_all_zones, get_zone_by_id, get_zone_with_plants,
     create_zone, update_zone, delete_zone
 )
+from database import init_database
 
 app = Flask(__name__)
-app.secret_key = 'floradex-development-key-change-in-production'
+app.secret_key = os.environ.get('SECRET_KEY', 'floradex-development-key-change-in-production')
+
+# Authentication setup
+def check_auth(username, password):
+    """Check if username/password combination is valid"""
+    admin_user = os.environ.get('FLORADEX_ADMIN_USER', 'admin')
+    admin_pass = os.environ.get('FLORADEX_ADMIN_PASSWORD', 'floradex123')
+    return username == admin_user and password == admin_pass
+
+def authenticate():
+    """Send 401 response with authentication challenge"""
+    return Response('Login Required', 401, {'WWW-Authenticate': 'Basic realm="Floradex Admin"'})
+
+def requires_auth(f):
+    """Decorator to require authentication for routes"""
+    @wraps(f)
+    def decorated(*args, **kwargs):
+        auth = request.authorization
+        if not auth or not check_auth(auth.username, auth.password):
+            return authenticate()
+        return f(*args, **kwargs)
+    return decorated
+
+def is_authenticated():
+    """Check if current request is authenticated"""
+    auth = request.authorization
+    return auth and check_auth(auth.username, auth.password)
 
 # Add custom filter for line breaks
 @app.template_filter('nl2br')
@@ -32,8 +60,7 @@ def nl2br_filter(text):
         return text
     return text.replace('\n', '<br>\n')
 
-DATABASE_PATH = 'database/plants.db'
-UPLOAD_FOLDER = 'static/images/plants'
+UPLOAD_FOLDER = 'data/images'
 ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif', 'webp'}
 MAX_FILE_SIZE = 16 * 1024 * 1024  # 16MB
 
@@ -106,61 +133,21 @@ def calculate_water_status(plant, last_watering_event):
     else:
         return 'critical'       # Critically overdue
 
-def init_db():
-    """Initialize the SQLite database with plants table"""
-    os.makedirs('database', exist_ok=True)
-    
-    conn = sqlite3.connect(DATABASE_PATH)
-    cursor = conn.cursor()
-    
-    cursor.execute('''
-        CREATE TABLE IF NOT EXISTS plants (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            slug TEXT UNIQUE NOT NULL,
-            name TEXT NOT NULL,
-            latin TEXT,
-            light TEXT CHECK (light IN ('full-sun', 'partial-sun', 'partial-shade', 'shade')),
-            water TEXT CHECK (water IN ('low', 'moderate', 'high')),
-            soil TEXT CHECK (soil IN ('well-draining', 'moderate', 'retentive')),
-            turtle_interaction TEXT CHECK (turtle_interaction IN ('ignores', 'grazes', 'loves', 'toxic')),
-            pot_size_gal INTEGER,
-            seasonality TEXT,
-            notes TEXT,
-            images TEXT,
-            created_at TEXT,
-            updated_at TEXT
-        )
-    ''')
-    
-    cursor.execute('''
-        CREATE TABLE IF NOT EXISTS events (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            plant_id INTEGER,
-            event_type TEXT NOT NULL,
-            description TEXT,
-            event_date TEXT NOT NULL,
-            created_at TEXT,
-            FOREIGN KEY (plant_id) REFERENCES plants (id)
-        )
-    ''')
-    
-    conn.commit()
-    conn.close()
 
 @app.route('/')
 def index():
     """Main page - zones landing"""
-    return render_template('zones.html')
+    return render_template('zones.html', is_authenticated=is_authenticated())
 
 @app.route('/plants')
 def plants():
     """Plant list page"""
-    return render_template('plants.html')
+    return render_template('plants.html', is_authenticated=is_authenticated())
 
 @app.route('/plants/table')
 def plants_table():
     """Plant table view for bulk editing"""
-    return render_template('plants_table.html')
+    return render_template('plants_table.html', is_authenticated=is_authenticated())
 
 @app.route('/plant/<int:plant_id>')
 def plant_detail(plant_id):
@@ -175,14 +162,16 @@ def plant_detail(plant_id):
     events = get_plant_events(plant_id)
     plant['events'] = events
     
-    return render_template('plant_detail.html', plant=plant)
+    return render_template('plant_detail.html', plant=plant, is_authenticated=is_authenticated())
 
 @app.route('/add_plant', methods=['GET', 'POST'])
+@requires_auth
 def add_plant():
     """Add new plant form and handler"""
-    return render_template('add_plant.html')
+    return render_template('add_plant.html', is_authenticated=is_authenticated())
 
 @app.route('/edit_plant/<int:plant_id>', methods=['GET'])
+@requires_auth
 def edit_plant(plant_id):
     """Edit plant form"""
     plant = get_plant_by_id(plant_id)
@@ -191,7 +180,7 @@ def edit_plant(plant_id):
         flash('Plant not found')
         return redirect(url_for('plants'))
     
-    return render_template('edit_plant.html', plant=plant)
+    return render_template('edit_plant.html', plant=plant, is_authenticated=is_authenticated())
 
 # API Routes
 @app.route('/api/plants', methods=['GET'])
@@ -237,6 +226,7 @@ def api_get_plant(plant_id):
         return jsonify({'success': False, 'error': str(e)}), 500
 
 @app.route('/api/plants', methods=['POST'])
+@requires_auth
 def api_create_plant():
     """Create a new plant"""
     try:
@@ -261,6 +251,7 @@ def api_create_plant():
         return jsonify({'success': False, 'error': str(e)}), 500
 
 @app.route('/api/plants/<int:plant_id>', methods=['PUT'])
+@requires_auth
 def api_update_plant(plant_id):
     """Update a plant"""
     try:
@@ -287,6 +278,7 @@ def api_update_plant(plant_id):
         return jsonify({'success': False, 'error': str(e)}), 500
 
 @app.route('/api/plants/<int:plant_id>', methods=['DELETE'])
+@requires_auth
 def api_delete_plant(plant_id):
     """Delete a plant"""
     try:
@@ -338,6 +330,7 @@ def api_log_event(plant_id):
         return jsonify({'success': False, 'error': str(e)}), 500
 
 @app.route('/api/upload', methods=['POST'])
+@requires_auth
 def api_upload_image():
     """Handle image upload"""
     try:
@@ -369,7 +362,7 @@ def api_upload_image():
         process_image(file_path)
         
         # Return web-accessible path
-        web_path = f"/images/plants/{unique_filename}"
+        web_path = f"/images/{unique_filename}"
         
         return jsonify({
             'success': True,
@@ -391,14 +384,16 @@ def zone_detail(zone_id):
         flash('Zone not found')
         return redirect(url_for('index'))
     
-    return render_template('zone_detail.html', zone=zone)
+    return render_template('zone_detail.html', zone=zone, is_authenticated=is_authenticated())
 
 @app.route('/add_zone', methods=['GET', 'POST'])
+@requires_auth
 def add_zone():
     """Add new zone form and handler"""
-    return render_template('add_zone.html')
+    return render_template('add_zone.html', is_authenticated=is_authenticated())
 
 @app.route('/zone/<int:zone_id>/edit', methods=['GET'])
+@requires_auth
 def edit_zone(zone_id):
     """Edit zone form"""
     zone = get_zone_by_id(zone_id)
@@ -407,7 +402,7 @@ def edit_zone(zone_id):
         flash('Zone not found')
         return redirect(url_for('index'))
     
-    return render_template('edit_zone.html', zone=zone)
+    return render_template('edit_zone.html', zone=zone, is_authenticated=is_authenticated())
 
 @app.route('/zone/<int:zone_id>/watering', methods=['GET'])
 def zone_watering(zone_id):
@@ -418,9 +413,10 @@ def zone_watering(zone_id):
         flash('Zone not found')
         return redirect(url_for('index'))
     
-    return render_template('zone_watering.html', zone=zone)
+    return render_template('zone_watering.html', zone=zone, is_authenticated=is_authenticated())
 
 @app.route('/zone/<int:zone_id>/associate', methods=['GET'])
+@requires_auth
 def associate_plant(zone_id):
     """Associate plant to zone page"""
     zone = get_zone_by_id(zone_id)
@@ -429,7 +425,7 @@ def associate_plant(zone_id):
         flash('Zone not found')
         return redirect(url_for('index'))
     
-    return render_template('associate_plant.html', zone=zone)
+    return render_template('associate_plant.html', zone=zone, is_authenticated=is_authenticated())
 
 # Zones API Routes
 @app.route('/api/zones', methods=['GET'])
@@ -461,6 +457,7 @@ def api_get_zone(zone_id):
         return jsonify({'success': False, 'error': str(e)}), 500
 
 @app.route('/api/zones', methods=['POST'])
+@requires_auth
 def api_create_zone():
     """Create a new zone"""
     try:
@@ -485,6 +482,7 @@ def api_create_zone():
         return jsonify({'success': False, 'error': str(e)}), 500
 
 @app.route('/api/zones/<int:zone_id>', methods=['PUT'])
+@requires_auth
 def api_update_zone(zone_id):
     """Update a zone"""
     try:
@@ -511,6 +509,7 @@ def api_update_zone(zone_id):
         return jsonify({'success': False, 'error': str(e)}), 500
 
 @app.route('/api/zones/<int:zone_id>', methods=['DELETE'])
+@requires_auth
 def api_delete_zone(zone_id):
     """Delete a zone"""
     try:
@@ -531,6 +530,7 @@ def api_delete_zone(zone_id):
         return jsonify({'success': False, 'error': str(e)}), 500
 
 @app.route('/api/plants/<int:plant_id>/associate-zone', methods=['POST'])
+@requires_auth
 def api_associate_plant_zone(plant_id):
     """Associate a plant with a zone"""
     try:
@@ -603,6 +603,7 @@ def api_zone_watering_status(zone_id):
         return jsonify({'success': False, 'error': str(e)}), 500
 
 @app.route('/api/plants/<int:plant_id>/water', methods=['POST'])
+@requires_auth
 def api_water_plant(plant_id):
     """Log that a plant was watered"""
     try:
@@ -630,6 +631,7 @@ def api_water_plant(plant_id):
         return jsonify({'success': False, 'error': str(e)}), 500
 
 @app.route('/api/plants/<int:plant_id>/skip-water', methods=['POST'])
+@requires_auth
 def api_skip_water_plant(plant_id):
     """Log that watering was skipped for a plant"""
     try:
@@ -656,11 +658,19 @@ def api_skip_water_plant(plant_id):
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)}), 500
 
-@app.route('/images/plants/<filename>')
+@app.route('/images/<filename>')
 def serve_plant_image(filename):
     """Serve plant images"""
     return send_from_directory(app.config['UPLOAD_FOLDER'], filename)
 
+@app.route('/images/plants/<filename>')
+def serve_plant_image_legacy(filename):
+    """Serve plant images (legacy path for backward compatibility)"""
+    return send_from_directory(app.config['UPLOAD_FOLDER'], filename)
+
+# Ensure upload directory exists
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+
 if __name__ == '__main__':
-    init_db()
+    init_database()
     app.run(debug=True, host='0.0.0.0', port=5000)

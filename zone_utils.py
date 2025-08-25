@@ -3,22 +3,14 @@ Zone utility functions for Floradex
 Provides CRUD operations for zones
 """
 
-import sqlite3
 import json
 from datetime import datetime
 from typing import Dict, List, Optional
-
-DATABASE_PATH = 'database/plants.db'
-
-def get_db_connection():
-    """Get database connection with row factory for dict-like access"""
-    conn = sqlite3.connect(DATABASE_PATH)
-    conn.row_factory = sqlite3.Row
-    return conn
+from database import get_db_connection
 
 def create_zone(zone_data: Dict) -> int:
     """Create a new zone record"""
-    conn = get_db_connection()
+    conn, db_type = get_db_connection()
     cursor = conn.cursor()
     
     # Generate slug from name if not provided
@@ -59,7 +51,7 @@ def create_zone(zone_data: Dict) -> int:
 
 def get_zone_by_id(zone_id: int) -> Optional[Dict]:
     """Get a zone by ID"""
-    conn = get_db_connection()
+    conn, db_type = get_db_connection()
     cursor = conn.cursor()
     
     cursor.execute('SELECT * FROM zones WHERE id = ?', (zone_id,))
@@ -79,7 +71,7 @@ def get_zone_by_id(zone_id: int) -> Optional[Dict]:
 
 def get_zone_by_slug(slug: str) -> Optional[Dict]:
     """Get a zone by slug"""
-    conn = get_db_connection()
+    conn, db_type = get_db_connection()
     cursor = conn.cursor()
     
     cursor.execute('SELECT * FROM zones WHERE slug = ?', (slug,))
@@ -99,7 +91,7 @@ def get_zone_by_slug(slug: str) -> Optional[Dict]:
 
 def get_all_zones() -> List[Dict]:
     """Get all zones with plant counts"""
-    conn = get_db_connection()
+    conn, db_type = get_db_connection()
     cursor = conn.cursor()
     
     cursor.execute('''
@@ -155,7 +147,7 @@ def get_zone_with_plants(zone_id: int) -> Optional[Dict]:
     if not zone:
         return None
     
-    conn = get_db_connection()
+    conn, db_type = get_db_connection()
     cursor = conn.cursor()
     
     cursor.execute('SELECT * FROM plants WHERE zone_id = ? ORDER BY name', (zone_id,))
@@ -178,7 +170,7 @@ def get_zone_with_plants(zone_id: int) -> Optional[Dict]:
 
 def update_zone(zone_id: int, zone_data: Dict) -> bool:
     """Update a zone record"""
-    conn = get_db_connection()
+    conn, db_type = get_db_connection()
     cursor = conn.cursor()
     
     # Set updated timestamp
@@ -212,7 +204,7 @@ def update_zone(zone_id: int, zone_data: Dict) -> bool:
 
 def delete_zone(zone_id: int) -> bool:
     """Delete a zone record (and unassign plants)"""
-    conn = get_db_connection()
+    conn, db_type = get_db_connection()
     cursor = conn.cursor()
     
     # Unassign plants from this zone
@@ -229,7 +221,7 @@ def delete_zone(zone_id: int) -> bool:
 
 def get_plants_without_zone() -> List[Dict]:
     """Get all plants that are not assigned to any zone"""
-    conn = get_db_connection()
+    conn, db_type = get_db_connection()
     cursor = conn.cursor()
     
     cursor.execute('SELECT * FROM plants WHERE zone_id IS NULL ORDER BY name')

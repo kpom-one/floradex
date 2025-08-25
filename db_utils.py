@@ -3,22 +3,14 @@ Database utility functions for Floradex plant database
 Provides CRUD operations for plants and events
 """
 
-import sqlite3
 import json
 from datetime import datetime
 from typing import Dict, List, Optional, Tuple
-
-DATABASE_PATH = 'database/plants.db'
-
-def get_db_connection():
-    """Get database connection with row factory for dict-like access"""
-    conn = sqlite3.connect(DATABASE_PATH)
-    conn.row_factory = sqlite3.Row
-    return conn
+from database import get_db_connection
 
 def create_plant(plant_data: Dict) -> int:
     """Create a new plant record"""
-    conn = get_db_connection()
+    conn, db_type = get_db_connection()
     cursor = conn.cursor()
     
     # Generate slug from name if not provided
@@ -67,7 +59,7 @@ def create_plant(plant_data: Dict) -> int:
 
 def get_plant_by_id(plant_id: int) -> Optional[Dict]:
     """Get a plant by ID"""
-    conn = get_db_connection()
+    conn, db_type = get_db_connection()
     cursor = conn.cursor()
     
     cursor.execute('SELECT * FROM plants WHERE id = ?', (plant_id,))
@@ -87,7 +79,7 @@ def get_plant_by_id(plant_id: int) -> Optional[Dict]:
 
 def get_plant_by_slug(slug: str) -> Optional[Dict]:
     """Get a plant by slug"""
-    conn = get_db_connection()
+    conn, db_type = get_db_connection()
     cursor = conn.cursor()
     
     cursor.execute('SELECT * FROM plants WHERE slug = ?', (slug,))
@@ -107,7 +99,7 @@ def get_plant_by_slug(slug: str) -> Optional[Dict]:
 
 def get_all_plants() -> List[Dict]:
     """Get all plants"""
-    conn = get_db_connection()
+    conn, db_type = get_db_connection()
     cursor = conn.cursor()
     
     cursor.execute('SELECT * FROM plants ORDER BY name')
@@ -129,7 +121,7 @@ def get_all_plants() -> List[Dict]:
 
 def update_plant(plant_id: int, plant_data: Dict) -> bool:
     """Update a plant record"""
-    conn = get_db_connection()
+    conn, db_type = get_db_connection()
     cursor = conn.cursor()
     
     # Set updated timestamp
@@ -163,7 +155,7 @@ def update_plant(plant_id: int, plant_data: Dict) -> bool:
 
 def delete_plant(plant_id: int) -> bool:
     """Delete a plant record"""
-    conn = get_db_connection()
+    conn, db_type = get_db_connection()
     cursor = conn.cursor()
     
     # Delete associated events first
@@ -180,7 +172,7 @@ def delete_plant(plant_id: int) -> bool:
 
 def log_event(plant_id: int, event_type: str, description: str = None, event_date: str = None) -> int:
     """Log an event for a plant"""
-    conn = get_db_connection()
+    conn, db_type = get_db_connection()
     cursor = conn.cursor()
     
     if not event_date:
@@ -201,7 +193,7 @@ def log_event(plant_id: int, event_type: str, description: str = None, event_dat
 
 def get_plant_events(plant_id: int) -> List[Dict]:
     """Get all events for a plant"""
-    conn = get_db_connection()
+    conn, db_type = get_db_connection()
     cursor = conn.cursor()
     
     cursor.execute('''
@@ -217,7 +209,7 @@ def get_plant_events(plant_id: int) -> List[Dict]:
 
 def get_recent_events(limit: int = 10) -> List[Dict]:
     """Get recent events across all plants"""
-    conn = get_db_connection()
+    conn, db_type = get_db_connection()
     cursor = conn.cursor()
     
     cursor.execute('''

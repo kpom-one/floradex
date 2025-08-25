@@ -65,6 +65,18 @@
             color: #121212;
             border-color: #4ade80;
         }
+
+        .nav-btn.login-btn {
+            background: #2563eb;
+            color: white;
+            border-color: #1d4ed8;
+        }
+
+        .nav-btn.login-btn:hover {
+            background: #1d4ed8;
+            color: white;
+            border-color: #1e40af;
+        }
         
         .btn {
             display: inline-block;
@@ -106,7 +118,11 @@
             <div class="nav-buttons">
                 <a href="{{ url_for('index') }}" class="nav-btn">🏠 Home</a>
                 <a href="{{ url_for('plants') }}" class="nav-btn">🌱 Plants</a>
-                <a href="{{ url_for('add_plant') }}" class="nav-btn">➕ Add New</a>
+                {% if is_authenticated %}
+                    <a href="{{ url_for('add_plant') }}" class="nav-btn">➕ Add New</a>
+                {% else %}
+                    <a href="{{ url_for('add_plant') }}" class="nav-btn login-btn">🔑 Login</a>
+                {% endif %}
             </div>
         </div>
     </nav>
